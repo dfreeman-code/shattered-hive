@@ -1,0 +1,27 @@
+name: Top-down Enchanted Christmas Tree safe addition
+on:
+  push:
+    branches: [feature/topdown-enchanted-christmas-tree-v1]
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'assets/maps/enchanted-christmas-tree-approved-top-down.webp'
+      - 'tests/topdown-enchanted-christmas-tree-smoke.cjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  enchanted-christmas-tree:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Chromium
+        run: |
+          npm install --no-save playwright@1.58.2
+          npx playwright install --with-deps chromium
+      - name: Check safe Enchanted Christmas Tree addition and TV privacy
+        run: node tests/topdown-enchanted-christmas-tree-smoke.cjs
