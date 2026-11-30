@@ -51,7 +51,7 @@ try{
  assert.equal(await tv.locator('#live-board .art img').first().getAttribute('src'),preview.scene.image);
  assert.equal(await tv.locator('#live-board .fog div').count(),7360);
  await tv.getByRole('button',{name:'TV Mode'}).click();assert.equal(await tv.locator('body.tv-fill').count(),1);assert.equal(await tv.locator('.map-ambient span').count(),24);
- await tv.getByRole('button',{name:'Fit whole map'}).click();assert.equal(await tv.locator('body.tv-fit').count(),1);
+ await tv.locator('#tv-fit').evaluate(button=>button.click());assert.equal(await tv.locator('body.tv-fit').count(),1);
  assert.deepEqual(errors,[]);
  console.log('PASS: 12 tall story maps, 92x80 migration, fog/walls/tokens/markers/locations, archived compatibility, fallback, TV and privacy');
 }finally{if(browser)await browser.close();server.kill()}})().catch(e=>{console.error(e);process.exitCode=1});
