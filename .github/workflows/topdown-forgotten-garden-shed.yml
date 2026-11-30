@@ -1,0 +1,27 @@
+name: Top-down Forgotten Garden Shed safe addition
+on:
+  push:
+    branches: [feature/topdown-forgotten-garden-shed-v1]
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'assets/maps/forgotten-garden-shed-approved-top-down.webp'
+      - 'tests/topdown-forgotten-garden-shed-smoke.cjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  forgotten-garden-shed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Chromium
+        run: |
+          npm install --no-save playwright@1.58.2
+          npx playwright install --with-deps chromium
+      - name: Check opt-in Forgotten Garden Shed and TV safety
+        run: node tests/topdown-forgotten-garden-shed-smoke.cjs
