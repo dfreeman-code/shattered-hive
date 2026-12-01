@@ -4284,10 +4284,10 @@ function mapChristmasCaperOverviewLinks(ms){
  if(!ms.scenes.some(m=>m.id===SH_CAPER_WORLD_OVERVIEW_ID))return '';
  const links=SH_CAPER_WORLD_ROUTES.map(p=>{
   const target=mapChristmasCaperOverviewTarget(ms,p);
-  return '<button type="button" class="btn secondary small" '+(target?'onclick="mapChristmasCaperOverviewOpen(\\''+p.id+'\\')"':'disabled title="Map not yet registered"')+'>'+esc(p.name)+(target?'':' (not added)')+'</button>';
+  return '<button type="button" class="btn secondary small" '+(target?'onclick="mapChristmasCaperOverviewOpen(&quot;'+p.id+'&quot;)"':'disabled title="Map not yet registered"')+'>'+esc(p.name)+(target?'':' (not added)')+'</button>';
  }).join(' ');
- const home=ms.active===SH_CAPER_WORLD_OVERVIEW_ID?'':'<button type="button" class="btn secondary small" onclick="mapChristmasCaperOverviewOpen(\\'overview\\')">Return to Christmas Caper overview</button>';
- return '<section class="card section"><h3>🎄 Christmas Caper connected locations</h3><p class="map-file-note">Illustrative geography. Maps are separate scenes; travel buttons change the DM active map, not Adventurer Runner scripts or player sharing. Original maps remain unchanged.</p>'+home+'<div class="map-world-entry" style="display:flex;flex-wrap:wrap;gap:8px">'+links+'</div></section>';
+ const home=ms.active===SH_CAPER_WORLD_OVERVIEW_ID?'':'<button type="button" class="btn secondary small" onclick="mapChristmasCaperOverviewOpen(&quot;overview&quot;)">Return to Christmas Caper overview</button>';
+ return '<section class="card section"><h3>🎄 Christmas Caper connected locations</h3><p class="map-file-note">Illustrative geography. Maps are separate scenes; travel buttons change the DM active map, not Adventure Runner scripts or player sharing. Original maps remain unchanged.</p>'+home+'<div class="map-world-entry" style="display:flex;flex-wrap:wrap;gap:8px">'+links+'</div></section>';
 }
 
 function mapApprovedArchiveControls(ms){
