@@ -1,0 +1,27 @@
+name: Top-down Great Gift Pile Maze safe addition
+on:
+  push:
+    branches: [feature/topdown-great-gift-pile-maze-v1]
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'assets/maps/great-gift-pile-maze-approved-top-down.webp'
+      - 'tests/topdown-great-gift-pile-maze-smoke.cjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  great-gift-pile-maze:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Chromium
+        run: |
+          npm install --no-save playwright@1.58.2
+          npx playwright install --with-deps chromium
+      - name: Check safe Great Gift Pile Maze addition and TV privacy
+        run: node tests/topdown-great-gift-pile-maze-smoke.cjs
