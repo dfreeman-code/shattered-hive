@@ -1,0 +1,27 @@
+name: Christmas Caper connected world overview
+on:
+  push:
+    branches: [feature/christmas-caper-connected-world-overview-v1]
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'assets/maps/christmas-caper-world-overview-approved-top-down.webp'
+      - 'tests/christmas-caper-world-overview-smoke.cjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  christmas-caper-overview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Chromium
+        run: |
+          npm install --no-save playwright@1.58.2
+          npx playwright install --with-deps chromium
+      - name: Check Christmas Caper map region navigation and TV privacy
+        run: node tests/christmas-caper-world-overview-smoke.cjs
