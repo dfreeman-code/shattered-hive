@@ -3110,7 +3110,7 @@ function mapExpandAllSides(){
 
 function mapAvailable(m){return m.playerShared===true}
 function mapPlayerScenes(){return mapState().scenes.filter(mapAvailable)}
-function mapAssetUrl(m,mode){if(m.id==='caper-gift-maze-orthographic-v1')return 'assets/maps/great-gift-pile-maze-approved-top-down.webp';if(m.id==='caper-tree-base-orthographic-v1')return 'assets/maps/enchanted-christmas-tree-approved-top-down.webp';if(m.id==='forgotten-garden-shed-orthographic-v1')return 'assets/maps/forgotten-garden-shed-approved-top-down.webp';if(m.id==='frosted-root-tunnels-orthographic-v1')return 'assets/maps/frosted-root-tunnels-approved-top-down.webp';if(m.id==='spider-silk-crossing-orthographic-v1')return 'assets/maps/spider-silk-crossing-approved-top-down.webp';if(m.id==='mushroom-market-orthographic-v1')return 'assets/maps/mushroom-market-approved-top-down.webp';if(m.id==='home-hive-orthographic-v1')return 'assets/maps/home-hive-approved-top-down.webp';if(m.id==='evergarden-home-hive')return 'assets/maps/home_hive_'+(mode==='dm'?'dm_annotated':'player_gridless')+'.png?v=2';if(m.id.startsWith('caper-'))return 'assets/maps/'+m.asset+'-'+(mode==='dm'?'dm':'player')+'.png';return 'assets/maps/'+m.asset+'-'+(mode==='dm'?'dm':'gridless')+'.svg'}
+function mapAssetUrl(m,mode){if(m.id==='christmas-caper-world-overview-v1')return 'assets/maps/christmas-caper-world-overview-approved-top-down.webp';if(m.id==='caper-gift-maze-orthographic-v1')return 'assets/maps/great-gift-pile-maze-approved-top-down.webp';if(m.id==='caper-tree-base-orthographic-v1')return 'assets/maps/enchanted-christmas-tree-approved-top-down.webp';if(m.id==='forgotten-garden-shed-orthographic-v1')return 'assets/maps/forgotten-garden-shed-approved-top-down.webp';if(m.id==='frosted-root-tunnels-orthographic-v1')return 'assets/maps/frosted-root-tunnels-approved-top-down.webp';if(m.id==='spider-silk-crossing-orthographic-v1')return 'assets/maps/spider-silk-crossing-approved-top-down.webp';if(m.id==='mushroom-market-orthographic-v1')return 'assets/maps/mushroom-market-approved-top-down.webp';if(m.id==='home-hive-orthographic-v1')return 'assets/maps/home-hive-approved-top-down.webp';if(m.id==='evergarden-home-hive')return 'assets/maps/home_hive_'+(mode==='dm'?'dm_annotated':'player_gridless')+'.png?v=2';if(m.id.startsWith('caper-'))return 'assets/maps/'+m.asset+'-'+(mode==='dm'?'dm':'player')+'.png';return 'assets/maps/'+m.asset+'-'+(mode==='dm'?'dm':'gridless')+'.svg'}
 
 function mapState(){
  let migrationChanged=false;
@@ -3266,7 +3266,7 @@ function mapFogTiles(m){
  const explored=new Set(mapFog(m)),current=mapCurrentVisible(m),vision=mapVisionEnabled(m),walls=new Set(mapWallCells(m));
  return Array.from({length:mapCols(m)*mapRows(m)},(_,i)=>`<div data-fog-cell="${i}" class="${vision?(current.has(i)?'fog-clear':explored.has(i)?'fog-memory':'fog-cell'):(explored.has(i)?'fog-clear':'fog-cell')}${walls.has(i)?' fog-wall-mark':''}"></div>`).join('');
 }
-function mapOriginalBackground(m,mode='dm'){if(m.id==='caper-gift-maze-orthographic-v1')return '<img class="map-custom-image" src="assets/maps/great-gift-pile-maze-approved-top-down.webp" alt="True-overhead Great Gift Pile Maze map" draggable="false">';if(m.id==='caper-tree-base-orthographic-v1')return '<img class="map-custom-image" src="assets/maps/enchanted-christmas-tree-approved-top-down.webp" alt="Overhead Enchanted Christmas Tree base map" draggable="false">';if(m.id==='forgotten-garden-shed-orthographic-v1')return '<img class="map-custom-image" src="assets/maps/forgotten-garden-shed-approved-top-down.webp" alt="Top-down Forgotten Garden Shed map" draggable="false">';if(m.id==='frosted-root-tunnels-orthographic-v1')return '<img class="map-custom-image" src="assets/maps/frosted-root-tunnels-approved-top-down.webp" alt="Top-down Frosted Root Tunnels map" draggable="false">';if(m.id==='spider-silk-crossing-orthographic-v1')return '<img class="map-custom-image" src="assets/maps/spider-silk-crossing-approved-top-down.webp" alt="Top-down Spider Silk Crossing map" draggable="false">';if(m.id==='mushroom-market-orthographic-v1')return '<img class="map-custom-image" src="assets/maps/mushroom-market-approved-top-down.webp" alt="True top-down Mushroom Market map" draggable="false">';if(m.id==='home-hive-orthographic-v1')return '<img class="map-custom-image" src="assets/maps/home-hive-approved-top-down.webp" alt="Approved true top-down Home Hive map" draggable="false">';if(m.id.startsWith('caper-'))return `<img class="map-custom-image" src="${esc(mapAssetUrl(m,mode))}" onerror="this.onerror=null;this.src='assets/maps/great-christmas-caper-'+(this.closest('.map-board')?.classList.contains('is-player-view')?'gridless':'dm')+'.svg'" alt="${esc(m.name)} ${mode==='dm'?'DM':'player'} map">`;if(m.id==='evergarden-home-hive')return `<img class="map-custom-image" src="${esc(mapAssetUrl(m,mode))}" alt="${mode==='dm'?'Dungeon Master':'Player-safe'} Home Hive map">`;return m.imageData?`<img class="map-custom-image" src="${esc(m.imageData)}" alt="Custom map background">`:m.asset?`<img class="map-custom-image" src="${esc(mapAssetUrl(m,mode))}" onerror="this.onerror=null;this.src='assets/maps/home-hive-'+(this.closest('.map-board')?.classList.contains('is-player-view')?'gridless':'dm')+'.svg'" alt="${esc(m.name)} tactical map">`:mapArtwork(m.theme)}
+function mapOriginalBackground(m,mode='dm'){if(m.id==='christmas-caper-world-overview-v1')return '<img class="map-custom-image" src="assets/maps/christmas-caper-world-overview-approved-top-down.webp" alt="Christmas Caper six-region connected adventure overview" draggable="false">';if(m.id==='caper-gift-maze-orthographic-v1')return '<img class="map-custom-image" src="assets/maps/great-gift-pile-maze-approved-top-down.webp" alt="True-overhead Great Gift Pile Maze map" draggable="false">';if(m.id==='caper-tree-base-orthographic-v1')return '<img class="map-custom-image" src="assets/maps/enchanted-christmas-tree-approved-top-down.webp" alt="Overhead Enchanted Christmas Tree base map" draggable="false">';if(m.id==='forgotten-garden-shed-orthographic-v1')return '<img class="map-custom-image" src="assets/maps/forgotten-garden-shed-approved-top-down.webp" alt="Top-down Forgotten Garden Shed map" draggable="false">';if(m.id==='frosted-root-tunnels-orthographic-v1')return '<img class="map-custom-image" src="assets/maps/frosted-root-tunnels-approved-top-down.webp" alt="Top-down Frosted Root Tunnels map" draggable="false">';if(m.id==='spider-silk-crossing-orthographic-v1')return '<img class="map-custom-image" src="assets/maps/spider-silk-crossing-approved-top-down.webp" alt="Top-down Spider Silk Crossing map" draggable="false">';if(m.id==='mushroom-market-orthographic-v1')return '<img class="map-custom-image" src="assets/maps/mushroom-market-approved-top-down.webp" alt="True top-down Mushroom Market map" draggable="false">';if(m.id==='home-hive-orthographic-v1')return '<img class="map-custom-image" src="assets/maps/home-hive-approved-top-down.webp" alt="Approved true top-down Home Hive map" draggable="false">';if(m.id.startsWith('caper-'))return `<img class="map-custom-image" src="${esc(mapAssetUrl(m,mode))}" onerror="this.onerror=null;this.src='assets/maps/great-christmas-caper-'+(this.closest('.map-board')?.classList.contains('is-player-view')?'gridless':'dm')+'.svg'" alt="${esc(m.name)} ${mode==='dm'?'DM':'player'} map">`;if(m.id==='evergarden-home-hive')return `<img class="map-custom-image" src="${esc(mapAssetUrl(m,mode))}" alt="${mode==='dm'?'Dungeon Master':'Player-safe'} Home Hive map">`;return m.imageData?`<img class="map-custom-image" src="${esc(m.imageData)}" alt="Custom map background">`:m.asset?`<img class="map-custom-image" src="${esc(mapAssetUrl(m,mode))}" onerror="this.onerror=null;this.src='assets/maps/home-hive-'+(this.closest('.map-board')?.classList.contains('is-player-view')?'gridless':'dm')+'.svg'" alt="${esc(m.name)} tactical map">`:mapArtwork(m.theme)}
 // Whitelisted illustrated side terrain shared by DM and Player View; never contains secrets.
 function mapWideSideArt(m){
  if(!mapArtCenter(m))return '';
@@ -4230,6 +4230,66 @@ async function mapTopDownGiftPileMazeAdd(){
  render();toast('New top-down Great Gift Pile Maze added. Previous maps unchanged.');
 }
 
+
+const SH_CAPER_WORLD_OVERVIEW_ID='christmas-caper-world-overview-v1';
+const SH_CAPER_WORLD_OVERVIEW_ART='assets/maps/christmas-caper-world-overview-approved-top-down.webp';
+// Non-canonical illustrative positions: do not alter approved Adventure Runner sequence.
+const SH_CAPER_WORLD_ROUTES=Object.freeze([
+ {id:'tree-base',name:'Enchanted Christmas Tree',x:50,y:14,ids:['caper-tree-base-orthographic-v1','caper-tree-base']},
+ {id:'gift-maze',name:'Great Gift Pile Maze',x:20,y:29,ids:['caper-gift-maze-orthographic-v1','caper-gift-maze']},
+ {id:'tinsel-bell',name:'Tinsel & Bell Crossing',x:80,y:30,ids:['caper-tinsel-crossing-orthographic-v1','caper-tinsel-crossing']},
+ {id:'frozen-berry',name:'Frozen Berry Clearing',x:19,y:59,ids:['caper-frozen-berry-orthographic-v1','caper-frozen-berry']},
+ {id:'glass-doors',name:'Three Glass Doors',x:80,y:59,ids:['caper-glass-doors-orthographic-v1','caper-glass-doors']},
+ {id:'starlight-shrine',name:'Starlight Root Shrine',x:50,y:82,ids:['caper-starlight-shrine-orthographic-v1','caper-starlight-shrine']}
+]);
+function mapChristmasCaperOverviewPreset(){
+ const places=SH_CAPER_WORLD_ROUTES.map(p=>({id:p.id,name:p.name,type:'district',x:p.x,y:p.y,description:'Public Christmas Caper region; illustrative layout, not canonical travel order',dmNotes:'',playerVisible:true,status:'available',scriptScene:null}));
+ return {id:SH_CAPER_WORLD_OVERVIEW_ID,name:'Christmas Caper — Connected World Overview',theme:'winter',
+ desc:'Illustrative connected six-region overview; original Christmas Square and every existing battle map preserved; suggested geographical routes do not determine story sequence',
+ asset:'christmas-caper-world-overview',cols:40,rows:60,tokens:[],dmMarkers:[],revealed:Array.from({length:2400},(_,i)=>i),
+ storyLocations:places,playerShared:false,worldRedesignEnabled:false};
+}
+function mapChristmasCaperOverviewAddPure(ms){
+ if(!ms||!Array.isArray(ms.scenes)||ms.scenes.some(m=>m.id===SH_CAPER_WORLD_OVERVIEW_ID))return false;
+ ms.scenes.push(mapChristmasCaperOverviewPreset());ms.active=SH_CAPER_WORLD_OVERVIEW_ID;ms.selected=null;ms.selectedDmMarker=null;ms.viewMode='dm';return true;
+}
+async function mapChristmasCaperOverviewAdd(){
+ const ms=mapState();if(ms.viewMode==='player')return;
+ if(ms.scenes.some(m=>m.id===SH_CAPER_WORLD_OVERVIEW_ID))return alert('Christmas Caper World Overview is already added.');
+ const imgReady=await new Promise(resolve=>{const img=new Image();img.onload=()=>resolve(true);img.onerror=()=>resolve(false);img.src=SH_CAPER_WORLD_OVERVIEW_ART});
+ if(!imgReady)return alert('Christmas Caper world artwork did not load. No campaign changes were made.');
+ if(!confirm('Add a NEW Christmas Caper World Overview alongside existing scenes? This is an illustrative route guide, not a change to the story order. Export campaign JSON first. Continue?'))return;
+ if(!confirm('Have you exported and saved a current campaign JSON backup?'))return;
+ const before=clone(ms),oldInspect=[mapInspectZoom,mapInspectScrollX,mapInspectScrollY];
+ if(!mapChristmasCaperOverviewAddPure(ms))return;
+ mapWorldSelectedId=null;mapInspectZoom=1;mapInspectScrollX=0;mapInspectScrollY=0;
+ if(!save()){db.maps=before;[mapInspectZoom,mapInspectScrollX,mapInspectScrollY]=oldInspect;render();return alert('Save failed. All existing map data was restored in memory.');}
+ render();toast('Christmas Caper overview added; original maps and story unchanged.');
+}
+function mapChristmasCaperOverviewTarget(ms,regionId){
+ if(!ms||!Array.isArray(ms.scenes))return null;
+ const region=SH_CAPER_WORLD_ROUTES.find(p=>p.id===regionId);if(!region)return null;
+ return region.ids.map(id=>ms.scenes.find(m=>m.id===id)).find(Boolean)||null;
+}
+function mapChristmasCaperOverviewOpen(regionId){
+ const ms=mapState();if(ms.viewMode==='player')return;
+ const target=regionId==='overview'?ms.scenes.find(m=>m.id===SH_CAPER_WORLD_OVERVIEW_ID):mapChristmasCaperOverviewTarget(ms,regionId);
+ if(!target)return alert('This destination has not been added to the campaign maps yet.');
+ const before={active:ms.active,selected:ms.selected,selectedDmMarker:ms.selectedDmMarker,viewMode:ms.viewMode};
+ ms.active=target.id;ms.selected=null;ms.selectedDmMarker=null;ms.viewMode='dm';
+ if(!save()){Object.assign(ms,before);render();return alert('Could not save map navigation. Existing map selection restored.');}
+ render();
+}
+function mapChristmasCaperOverviewLinks(ms){
+ if(!ms.scenes.some(m=>m.id===SH_CAPER_WORLD_OVERVIEW_ID))return '';
+ const links=SH_CAPER_WORLD_ROUTES.map(p=>{
+  const target=mapChristmasCaperOverviewTarget(ms,p);
+  return '<button type="button" class="btn secondary small" '+(target?'onclick="mapChristmasCaperOverviewOpen(\\''+p.id+'\\')"':'disabled title="Map not yet registered"')+'>'+esc(p.name)+(target?'':' (not added)')+'</button>';
+ }).join(' ');
+ const home=ms.active===SH_CAPER_WORLD_OVERVIEW_ID?'':'<button type="button" class="btn secondary small" onclick="mapChristmasCaperOverviewOpen(\\'overview\\')">Return to Christmas Caper overview</button>';
+ return '<section class="card section"><h3>🎄 Christmas Caper connected locations</h3><p class="map-file-note">Illustrative geography. Maps are separate scenes; travel buttons change the DM active map, not Adventurer Runner scripts or player sharing. Original maps remain unchanged.</p>'+home+'<div class="map-world-entry" style="display:flex;flex-wrap:wrap;gap:8px">'+links+'</div></section>';
+}
+
 function mapApprovedArchiveControls(ms){
  const archived=ms.archivedScenes||[];
  return '<section class="card section map-approved-archive"><h3>🗃 Map archive & new Home Hive</h3>'+
@@ -4241,9 +4301,10 @@ function mapApprovedArchiveControls(ms){
  '<div class="map-world-entry"><span>🏚 Forgotten Garden Shed — 40 × 60 top-down map</span>'+(ms.scenes.some(m=>m.id===SH_FORGOTTEN_GARDEN_SHED_ID)?'<span>Added</span>':'<button type="button" class="btn secondary small" onclick="mapTopDownGardenShedAdd()">Add Forgotten Garden Shed</button>')+'</div>'+
  '<div class="map-world-entry"><span>🎄 Enchanted Christmas Tree — 40 × 60 top-down map</span>'+(ms.scenes.some(m=>m.id===SH_ENCHANTED_CHRISTMAS_TREE_ID)?'<span>Added</span>':'<button type="button" class="btn secondary small" onclick="mapTopDownChristmasTreeAdd()">Add Enchanted Christmas Tree</button>')+'</div>'+
  '<div class="map-world-entry"><span>🎁 Great Gift Pile Maze — 40 × 60 top-down map</span>'+(ms.scenes.some(m=>m.id===SH_GREAT_GIFT_PILE_MAZE_ID)?'<span>Added</span>':'<button type="button" class="btn secondary small" onclick="mapTopDownGiftPileMazeAdd()">Add Great Gift Pile Maze</button>')+'</div>'+
+ '<div class="map-world-entry"><span>🗺 Christmas Caper World Overview — six connected regions</span>'+(ms.scenes.some(m=>m.id===SH_CAPER_WORLD_OVERVIEW_ID)?'<span>Added</span>':'<button type="button" class="btn secondary small" onclick="mapChristmasCaperOverviewAdd()">Add Christmas Caper Overview</button>')+'</div>'+
  '<details><summary>Previously archived maps ('+archived.length+')</summary>'+
  (archived.map(x=>'<div class="map-world-entry"><span>'+esc(x.name||'Unnamed scene')+' ('+mapCols(x)+' × '+mapRows(x)+')</span><button type="button" class="btn secondary small" onclick="mapRestoreFromArchive(\''+esc(x.id)+'\')">Restore</button></div>').join('')||'<p class="muted">No archived maps.</p>')+
- '</details></section>';
+ '</details></section>'+mapChristmasCaperOverviewLinks(ms);
 }
 
 function mapsPage(){let ms=mapState(),m=currentMap(),player=ms.viewMode==='player',t=m.tokens.find(t=>t.id===ms.selected), available=[...db.pcs.map(p=>({id:p.id,n:p.name,k:'pc'})),...db.npcs.map(p=>({id:p.id,n:p.name,k:'npc'}))];
