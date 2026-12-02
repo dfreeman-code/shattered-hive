@@ -1,0 +1,27 @@
+name: Top-down Frozen Berry Clearing safe addition
+on:
+  push:
+    branches: [feature/topdown-frozen-berry-clearing-v1]
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'assets/maps/frozen-berry-clearing-approved-top-down.webp'
+      - 'tests/topdown-frozen-berry-clearing-smoke.cjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  frozen-berry-clearing:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Chromium
+        run: |
+          npm install --no-save playwright@1.58.2
+          npx playwright install --with-deps chromium
+      - name: Check Frozen Berry Clearing, DM fog and player TV safety
+        run: node tests/topdown-frozen-berry-clearing-smoke.cjs
