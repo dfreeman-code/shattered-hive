@@ -772,6 +772,64 @@ async function ready(url){
   assert.equal(soloAfter.campaign.session,soloBefore.campaign.session,'Campaign not started');
   await solosContext.close();
 
+
+  // Phase 2: independent synthetic-browser audit of 10 DM scene staging links.
+  const stageContext=await browser.newContext({viewport:{width:1300,height:850}});
+  const stagePage=await stageContext.newPage();
+  stagePage.on('dialog',dialog=>{void dialog.accept().catch(()=>{});});
+  await stagePage.goto('http://127.0.0.1:8767/index.html');
+  await stagePage.evaluate(()=>{
+    const d=JSON.parse(localStorage.getItem('shattered-hive-v1'));
+    d.pcs=Array.from({length:6},(_,i)=>({id:'stage-fake-'+i,name:'Synthetic Hero '+i,class:'Fighter',species:'Antfolk',level:1,status:'Active'}));
+    localStorage.setItem('shattered-hive-v1',JSON.stringify(d));
+  });
+  await stagePage.reload();
+  const stageState=()=>stagePage.evaluate(()=>JSON.parse(localStorage.getItem('shattered-hive-v1')));
+  const stageBefore=await stageState();
+  await stagePage.evaluate(()=>goto('runner'));
+  const stageNames=['Hearthhollow welcome','The caper begins','Following the giant','Frozen berry crossing',
+    'The three glass doors','The misunderstood thief','Hollowroot Guardian','The first memory',
+    'Saving the celebration','The last Christmas light'];
+  for(let i=0;i<10;i++){
+    await stagePage.evaluate(i=>adventureRunnerGo(i),i);
+    const panel=stagePage.locator('.ar-scene-staging');
+    assert.equal(await panel.count(),1,'DM staging should appear on scene '+(i+1));
+    assert.match(await panel.innerText(),new RegExp(stageNames[i],'i'));
+    assert.match(await panel.innerText(),/Opening cue:/);
+    assert.match(await panel.innerText(),/Exit cue:/);
+    assert.match(await panel.innerText(),/Nothing here reveals a map to players/);
+  }
+  await stagePage.evaluate(()=>adventureRunnerGo(0));
+  assert.match(await stagePage.locator('.ar-scene-staging').innerText(),/No battle map suggested/);
+  await stagePage.evaluate(()=>adventureRunnerGo(3));
+  assert.match(await stagePage.locator('.ar-scene-staging').innerText(),/Frozen Berry Clearing/);
+  assert.match(await stagePage.locator('.ar-scene-staging').innerText(),/Frozen Berry Mischief/);
+  await stagePage.evaluate(()=>adventureRunnerGo(6));
+  assert.match(await stagePage.locator('.ar-scene-staging').innerText(),/Hollowroot Guardian/);
+  assert.match(await stagePage.locator('.ar-scene-staging').innerText(),/guardian/i);
+  assert.deepEqual(await stageState(),stageBefore,'Viewing ten staging guides must not alter campaign data');
+  // A previously chosen map override must win; changing the map during testing
+  // must not happen unless the DM uses the normal selector.
+  await stagePage.evaluate(()=>{
+    db.christmasSceneMaps ||= {};
+    db.christmasSceneMaps['a1-scene-04']='intentionally-unregistered-map';
+    save();render();
+  });
+  assert.match(await stagePage.locator('.ar-scene-staging').innerText(),/guardian/i);
+  await stagePage.evaluate(()=>adventureRunnerGo(3));
+  assert.match(await stagePage.locator('.ar-scene-staging').innerText(),/Map not found: intentionally-unregistered-map/);
+  assert.equal((await stageState()).christmasSceneMaps['a1-scene-04'],'intentionally-unregistered-map',
+    'Read-only staging must not repair or replace custom mappings');
+  await stagePage.reload();
+  await stagePage.evaluate(()=>goto('runner'));
+  await stagePage.evaluate(()=>adventureRunnerGo(3));
+  assert.match(await stagePage.locator('.ar-scene-staging').innerText(),/Map not found: intentionally-unregistered-map/);
+  const stageAfter=await stageState();
+  assert.equal(stageAfter.campaign.session,0);
+  assert.ok(stageAfter.decisions.every(d=>d.status==='Not decided'));
+  assert.equal(stageAfter.sessions.find(x=>x.id==='vesper-session-1').status,'Planned');
+  await stageContext.close();
+
   const after=await read();
   assert.equal(after.campaign.session,0);
   assert.equal(after.sessions.find(x=>x.id==='vesper-session-1').status,'Planned');
