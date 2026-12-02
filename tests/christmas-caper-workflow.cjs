@@ -830,6 +830,125 @@ async function ready(url){
   assert.equal(stageAfter.sessions.find(x=>x.id==='vesper-session-1').status,'Planned');
   await stageContext.close();
 
+
+  // Phase 3 isolated dress rehearsal: six fictional PCs across Adventure Runner,
+  // DM tabletop, fog movement, same-browser HDMI display and combat tracker.
+  const p3ctx=await browser.newContext({viewport:{width:1920,height:1080}});
+  const p3dm=await p3ctx.newPage(),p3errors=[];
+  p3dm.on('pageerror',e=>p3errors.push(e.message));
+  p3dm.on('dialog',d=>{void d.accept().catch(()=>{});});
+  await p3dm.goto('http://127.0.0.1:8767/index.html');
+  await p3dm.evaluate(()=>{
+   const d=JSON.parse(localStorage.getItem('shattered-hive-v1'));
+   const names=['Vismund Cygnus','David','Snoop Bugg','Dr.Newton Sparknic','Mister Potts','Jawshua Red Hawk'];
+   const classes=['Wizard','Rogue','Warlock','Ranger','Paladin','Fighter'];
+   const species=['Spiderkin','Mantisborn','Spiderkin','Firefly Folk','Beetlekin','Antfolk'];
+   d.pcs=names.map((name,i)=>({id:'test-p3-'+i,name,class:classes[i],species:species[i],background:'Test',
+     level:1,status:'Active',hp:10+i,maxHp:10+i,ac:12+i,notes:'PRIVATE PC NOTE '+i}));
+   d.sheets=Object.fromEntries(d.pcs.map((p,i)=>[p.id,{scores:{DEX:14},currentHp:p.hp,
+     maxHp:p.maxHp,ac:p.ac,spellSlots:i===0?{'1':2}:i===2?{'1':1}:{},conditions:'',notes:'PRIVATE SHEET '+i}]));
+   d.christmasPrologueDraft={scenes:Object.fromEntries(d.pcs.map((p,i)=>['hero:'+p.id,{
+     readAloud:'Synthetic scene for '+p.name,dmNotes:'PRIVATE INTRO '+i,clues:'Secret only',
+     checks:'Optional',choices:'Player decides',encounters:'No forced combat',npcDialogue:'Welcome',
+     music:'Bells',rewards:'None'}]))};
+   localStorage.setItem('shattered-hive-v1',JSON.stringify(d));
+  });
+  await p3dm.reload();
+  const p3read=()=>p3dm.evaluate(()=>JSON.parse(localStorage.getItem('shattered-hive-v1')));
+  const p3initial=await p3read();
+  await p3dm.evaluate(()=>goto('runner'));
+  await p3dm.getByRole('button',{name:'Open Hero Introductions'}).click();
+  assert.equal(await p3dm.locator('.ar-scene').count(),7);
+  for(let i=0;i<6;i++){
+   await p3dm.locator('.ar-scene').nth(i).click();
+   assert.match(await p3dm.locator('#ar-readAloud').inputValue(),/Synthetic scene for/);
+  }
+  await p3dm.locator('.ar-scene').last().click();
+  assert.match(await p3dm.locator('#ar-readAloud').inputValue(),/BEAT 4 — OPEN INVITATION/);
+  await p3dm.getByRole('button',{name:'Continue to original Scene 1'}).first().click();
+  for(let i=0;i<10;i++){
+   await p3dm.evaluate(i=>adventureRunnerGo(i),i);
+   assert.match(await p3dm.locator('.ar-scene-staging').innerText(),/Opening cue:.*Exit cue:/s);
+  }
+  await p3dm.evaluate(()=>{
+   const ms=mapState(),m=ms.scenes.find(x=>x.id==='caper-tree-base-orthographic-v1')||ms.scenes[0];
+   ms.active=m.id;ms.viewMode='dm';ms.fogTool='off';
+   m.playerShared=false;m.fogVision2=false;m.autoRevealOnPcMove=true;m.revealed=[];
+   m.dmMarkers=[{id:'secret-marker',x:14,y:14,label:'PRIVATE DM MARKER'}];
+   m.tokens=db.pcs.map((p,i)=>({id:'p3-token-'+i,kind:'pc',ref:p.id,name:p.name,x:2+i,y:2}));
+   m.tokens.push({id:'p3-enemy',kind:'monster',name:'PRIVATE MONSTER',x:14,y:14});
+   save();goto('maps');
+  });
+  assert.equal((await p3dm.evaluate(()=>livePlayerSnapshot())).scene,null);
+  await p3dm.evaluate(()=>{
+   currentMap().playerShared=true;
+   mapMove(currentMap().tokens[0],5,2);
+  });
+  const p3fog=await p3dm.evaluate(()=>{
+   const m=currentMap(),s=livePlayerSnapshot();
+   return {revealed:m.revealed.length,hasGoal:m.revealed.includes(mapIndex(m,5,2)),
+     hiddenMonster:s.scene.tokens.some(t=>t.id==='p3-enemy'),
+     sixHud:s.party.filter(Boolean).length,slots:s.party[0].spellSlots,
+     projection:JSON.stringify(s)};
+  });
+  assert.ok(p3fog.revealed>0&&p3fog.hasGoal,'Travel should reveal fog');
+  assert.equal(p3fog.hiddenMonster,false);
+  assert.equal(p3fog.sixHud,6);
+  assert.deepEqual(p3fog.slots,[{level:1,remaining:2}]);
+  assert.doesNotMatch(p3fog.projection,/PRIVATE PC NOTE|PRIVATE SHEET|PRIVATE DM MARKER|PRIVATE MONSTER|PRIVATE INTRO/);
+  const p3session=await p3dm.evaluate(()=>liveSessionId());
+  const p3tv=await p3ctx.newPage();
+  p3tv.on('pageerror',e=>p3errors.push(e.message));
+  await p3tv.goto('http://127.0.0.1:8767/player-display.html#session='+p3session);
+  await p3dm.evaluate(()=>window.SHLive.publish());
+  await p3tv.waitForFunction(()=>document.querySelector('#status')?.dataset.online==='true');
+  await p3tv.waitForFunction(()=>document.querySelectorAll('.party-card').length===6);
+  assert.equal(await p3tv.locator('.party-card').count(),6);
+  // Check 1920x1080 HDMI TV-safe geometry without requiring physical HDMI hardware.
+  await p3tv.evaluate(()=>{document.body.classList.add('tv-mode','party-hud-on');});
+  const tvGeometry=await p3tv.evaluate(()=>{
+    const cards=[...document.querySelectorAll('.party-card')];
+    return {
+      width:innerWidth,height:innerHeight,
+      cardRects:cards.map(c=>{const r=c.getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom}}),
+      cameraControlsHidden:getComputedStyle(document.getElementById('tv-camera-controls')).display==='none'
+    };
+  });
+  assert.equal(tvGeometry.width,1920);
+  assert.equal(tvGeometry.height,1080);
+  assert.equal(tvGeometry.cameraControlsHidden,true,'The camera controls should not cover the party HUD by default');
+  assert.ok(tvGeometry.cardRects.every(r=>r.left>=0&&r.top>=0&&r.right<=1920&&r.bottom<=1080),
+    'All six HUD cards must stay inside the 1920x1080 TV viewport');
+  assert.doesNotMatch(await p3tv.locator('body').innerText(),/PRIVATE PC NOTE|PRIVATE DM MARKER|PRIVATE MONSTER/);
+  await p3dm.evaluate(()=>{tabletopMode=true;render()});
+  assert.equal(await p3dm.locator('.tabletop-shell').count(),1);
+  await p3dm.evaluate(()=>{tabletopMode=false;goto('combat')});
+  await p3dm.evaluate(()=>{
+    for(const p of db.pcs)combatAddPC(p.id);
+    combatAddPreset('mite');
+    const c=combatState();
+    c.participants.forEach((x,i)=>x.init=20-i);
+    combatSort();
+    combatToggleCondition(c.participants[0].id,'Poisoned');
+    combatDamage(c.participants[0].id,2);
+    combatNext();
+  });
+  const p3combat=await p3dm.evaluate(()=>{
+   const c=combatState();return {count:c.participants.length,round:c.round,turn:c.turn,
+     active:c.active,poisoned:c.participants[0].conditions.includes('Poisoned'),
+     damaged:c.participants[0].hp<c.participants[0].maxHp};
+  });
+  assert.deepEqual(p3combat,{count:7,round:1,turn:1,active:true,poisoned:true,damaged:true});
+  const p3after=await p3read();
+  assert.deepEqual(p3after.pcs,p3initial.pcs);
+  assert.deepEqual(p3after.sheets,p3initial.sheets);
+  assert.deepEqual(p3after.christmasPrologueDraft,p3initial.christmasPrologueDraft);
+  assert.deepEqual(p3after.decisions,p3initial.decisions);
+  assert.equal(p3after.campaign.session,0);
+  assert.equal(p3after.sessions.find(x=>x.id==='vesper-session-1').status,'Planned');
+  assert.deepEqual(p3errors,[],'Phase 3 browser JS errors');
+  await p3ctx.close();
+
   const after=await read();
   assert.equal(after.campaign.session,0);
   assert.equal(after.sessions.find(x=>x.id==='vesper-session-1').status,'Planned');
