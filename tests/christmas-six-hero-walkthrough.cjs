@@ -120,6 +120,48 @@ async function ready(){
    assert.ok(visited.size>=4,'Expected at least four distinct scene map locations');
    console.log('Verified linked maps:',[...visited].join(', '));
   });
+  await check('Redesigned scene preference, manual overrides, fallback and automatic reset are safe',async()=>{
+   await p.evaluate(()=>{
+    const ms=mapState();
+    [mapTopDownChristmasTreeAddPure,mapTopDownGiftPileMazeAddPure,mapTopDownTinselBellAddPure,mapTopDownFrozenBerryAddPure,mapTopDownThreeGlassDoorsAddPure,mapTopDownStarlightRootShrineAddPure].forEach(add=>add(ms));
+    goto('runner');adventureRunnerGo(1);
+   });
+   const expected=['','caper-tree-base-orthographic-v1','caper-tree-base-orthographic-v1','caper-frozen-berry-orthographic-v1','caper-glass-doors-orthographic-v1','caper-gift-maze-orthographic-v1','caper-starlight-shrine-orthographic-v1','caper-starlight-shrine-orthographic-v1','caper-tree-base-orthographic-v1','caper-starlight-shrine-orthographic-v1'];
+   assert.deepEqual(await p.evaluate(()=>ADVENTURE_ONE_SCENES.map((_,i)=>adventureRunnerMapId(i))),expected);
+   const select=p.locator('#ar-scene-map');
+   assert.equal(await select.inputValue(),'__automatic__');
+   assert.match(await select.locator('option:checked').innerText(),/Enchanted Christmas Tree/);
+   await p.getByRole('button',{name:'Open battle map'}).click();
+   assert.equal(await p.evaluate(()=>mapState().active),expected[1]);
+   assert.equal(await p.evaluate(()=>mapState().scenes.find(m=>m.id===mapState().active).playerShared),false);
+   await p.getByRole('group',{name:'DM session shortcuts'}).getByRole('button',{name:'← Adventure Runner'}).click();
+   await select.selectOption('caper-tree-base');
+   assert.equal(await p.evaluate(()=>adventureRunnerMapId(1)),'caper-tree-base');
+   await select.selectOption('caper-tinsel-crossing-orthographic-v1');
+   assert.equal(await p.evaluate(()=>adventureRunnerMapId(1)),'caper-tinsel-crossing-orthographic-v1');
+   await p.getByRole('button',{name:'Open battle map'}).click();
+   assert.equal(await p.evaluate(()=>mapState().active),'caper-tinsel-crossing-orthographic-v1');
+   await p.getByRole('group',{name:'DM session shortcuts'}).getByRole('button',{name:'← Adventure Runner'}).click();
+   await select.selectOption('');
+   assert.equal(await p.evaluate(()=>adventureRunnerMapId(1)),'');
+   assert.ok(await p.getByRole('button',{name:'Open battle map'}).isDisabled());
+   await select.selectOption('__automatic__');
+   assert.equal(await p.evaluate(()=>adventureRunnerMapId(1)),expected[1]);
+   assert.equal(await p.evaluate(()=>adventureRunnerHasMapOverride(1)),false);
+   const fallback=await p.evaluate(()=>{
+    const ms=db.maps,prev=ms.scenes,archived=ms.archivedScenes;
+    try{
+     const redesigned=prev.find(m=>m.id==='caper-tree-base-orthographic-v1');
+     ms.scenes=prev.filter(m=>m!==redesigned);
+     ms.archivedScenes=[...archived,redesigned];
+     return adventureRunnerMapId(1);
+    }finally{ms.scenes=prev;ms.archivedScenes=archived;}
+   });
+   assert.equal(fallback,'caper-tree-base');
+   await p.reload({waitUntil:'domcontentloaded'});
+   assert.equal(await p.evaluate(()=>adventureRunnerMapId(1)),expected[1]);
+   assert.equal(await protectedRecords(),baseline);
+  });
   await check('NPC/encounter quick reference, four prepared encounters, and three music cues remain available',async()=>{
    await p.evaluate(()=>goto('runner'));
    const state=await read();
