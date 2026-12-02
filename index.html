@@ -2416,16 +2416,43 @@ function adventureRunnerPreserveScene(){
  save();
  return true;
 }
+function adventureRunnerHasMapOverride(index){
+ return !!db.christmasSceneMaps&&Object.prototype.hasOwnProperty.call(db.christmasSceneMaps,adventureSceneId(index));
+}
+function adventureRunnerSuggestedMapId(index){
+ const original=CHRISTMAS_SCENE_MAP_SUGGESTIONS[index]||'';
+ if(!original)return '';
+ const region=SH_CAPER_WORLD_ROUTES.find(p=>p.ids.includes(original));
+ return (region&&mapChristmasCaperOverviewTarget(db.maps,region.id)?.id)||original;
+}
 function adventureRunnerMapId(index){
- const overrides=db.christmasSceneMaps;
- const key=adventureSceneId(index);
- const id=overrides&&Object.prototype.hasOwnProperty.call(overrides,key)?overrides[key]:CHRISTMAS_SCENE_MAP_SUGGESTIONS[index];
- return id||'';
+ return adventureRunnerHasMapOverride(index)?(db.christmasSceneMaps[adventureSceneId(index)]||''):adventureRunnerSuggestedMapId(index);
+}
+function adventureRunnerMapOptions(index){
+ const scenes=Array.isArray(db.maps?.scenes)?db.maps.scenes:[];
+ const selected=adventureRunnerMapId(index),manual=adventureRunnerHasMapOverride(index);
+ const suggested=adventureRunnerSuggestedMapId(index);
+ const candidates=[...CHRISTMAS_CAPER_SCENES];
+ for(const region of SH_CAPER_WORLD_ROUTES){
+  const redesigned=scenes.find(m=>m.id===region.ids[0]);
+  if(redesigned&&!candidates.some(m=>m.id===redesigned.id))candidates.push(redesigned);
+ }
+ if(manual&&selected&&!candidates.some(m=>m.id===selected)){
+  candidates.push(scenes.find(m=>m.id===selected)||{id:selected,name:'Saved map (not registered): '+selected});
+ }
+ const label=scenes.find(m=>m.id===suggested)?.name||candidates.find(m=>m.id===suggested)?.name||'No map assigned';
+ return '<option value="__automatic__" '+(!manual?'selected':'')+'>Automatic — '+esc(label)+'</option>'+
+  '<option value="" '+(manual&&!selected?'selected':'')+'>No map assigned</option>'+
+  candidates.map(x=>'<option value="'+esc(x.id)+'" '+(manual&&selected===x.id?'selected':'')+'>'+esc(x.name)+'</option>').join('');
 }
 function adventureRunnerSetMap(id){
  const key=adventureSceneId(adventurePreviewIndex);
- if(!db.christmasSceneMaps||typeof db.christmasSceneMaps!=='object')db.christmasSceneMaps={};
- db.christmasSceneMaps[key]=id;
+ if(id==='__automatic__'){
+  if(adventureRunnerHasMapOverride(adventurePreviewIndex))delete db.christmasSceneMaps[key];
+ }else{
+  if(!db.christmasSceneMaps||typeof db.christmasSceneMaps!=='object')db.christmasSceneMaps={};
+  db.christmasSceneMaps[key]=id;
+ }
  save();render();
 }
 function adventureRunnerOpenMap(){
@@ -2614,7 +2641,7 @@ function adventureRunnerPage(){
     '<p class="muted">'+preparedScenes+' of '+ADVENTURE_ONE_SCENES.length+' scenes contain draft text · No played progress</p>'+readinessPanel+'<div class="ar-prologue-nav"><h4>Prologue — six solo scenes</h4><p class="muted">Individual character spotlights before the party meets</p><button type="button" class="btn secondary ar-sidebar-link" onclick="christmasIntroGo(christmasIntroDescriptors()[0]?.id)">Open Hero Introductions</button></div><div class="ar-scene-list">'+labels+'</div>'+
     '<button type="button" class="btn secondary ar-sidebar-link" onclick="goto(\'command\')">Back to Command Center</button></aside>'+
     '<section class="ar-detail"><div class="card ar-scene-head"><p class="muted">SCENE '+(index+1)+' OF '+ADVENTURE_ONE_SCENES.length+'</p>'+
-    '<h3>'+esc(title)+'</h3><div class="ar-map-link"><label for="ar-scene-map">DM scene map</label><select id="ar-scene-map" onchange="adventureRunnerSetMap(this.value)"><option value="">No map assigned</option>'+CHRISTMAS_CAPER_SCENES.map(x=>'<option value="'+esc(x.id)+'" '+(adventureRunnerMapId(index)===x.id?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select><button type="button" class="btn secondary" onclick="adventureRunnerOpenMap()" '+(!adventureRunnerMapId(index)?'disabled':'')+'>Open battle map</button><small class="muted">Suggested staging only; does not reveal discoveries or record outcomes.</small></div><div class="ar-nav">'+
+    '<h3>'+esc(title)+'</h3><div class="ar-map-link"><label for="ar-scene-map">DM scene map</label><select id="ar-scene-map" onchange="adventureRunnerSetMap(this.value)">'+adventureRunnerMapOptions(index)+'</select><button type="button" class="btn secondary" onclick="adventureRunnerOpenMap()" '+(!adventureRunnerMapId(index)?'disabled':'')+'>Open battle map</button><small class="muted">Suggested staging only; does not reveal discoveries or record outcomes.</small></div><div class="ar-nav">'+
     '<button type="button" class="btn secondary" onclick="adventureRunnerGo('+(index-1)+')" '+(index===0?'disabled':'')+'>← Previous scene</button>'+
     '<button type="button" class="btn secondary" onclick="adventureRunnerGo('+(index+1)+')" '+(index===ADVENTURE_ONE_SCENES.length-1?'disabled':'')+'>Next scene →</button></div>'+
     '<div class="ar-mode-actions"><button type="button" class="btn '+(adventureReadMode?'':'secondary')+'" aria-pressed="'+adventureReadMode+'" onclick="adventureRunnerReadingMode(true)">Tabletop View</button>'+
