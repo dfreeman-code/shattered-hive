@@ -1,0 +1,34 @@
+name: Christmas Caper integrated map readiness audit
+on:
+  push:
+    branches: [feature/christmas-caper-integrated-readiness-audit]
+  pull_request:
+    paths:
+      - 'tests/christmas-caper-integrated-maps.cjs'
+      - '.github/workflows/christmas-caper-integrated-readiness.yml'
+      - 'index.html'
+      - 'player-display.html'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integrated-map-rehearsal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Chromium
+        run: |
+          npm install --no-save playwright@1.58.2
+          npx playwright install --with-deps chromium
+      - name: Run integrated Christmas Caper map rehearsal
+        run: node tests/christmas-caper-integrated-maps.cjs
+      - name: Run full six-hero Adventure Runner walkthrough
+        run: node tests/christmas-six-hero-walkthrough.cjs
+      - name: Run HDMI TV HUD and controls regression
+        run: node tests/tv-player-display-smoke.cjs
+      - name: Run automatic PC fog and live synchronization regression
+        run: node tests/pc-auto-fog-smoke.cjs
