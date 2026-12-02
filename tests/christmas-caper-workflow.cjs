@@ -904,6 +904,21 @@ async function ready(url){
   await p3tv.waitForFunction(()=>document.querySelector('#status')?.dataset.online==='true');
   await p3tv.waitForFunction(()=>document.querySelectorAll('.party-card').length===6);
   assert.equal(await p3tv.locator('.party-card').count(),6);
+  // Check 1920x1080 HDMI TV-safe geometry without requiring physical HDMI hardware.
+  await p3tv.evaluate(()=>{document.body.classList.add('tv-mode','party-hud-on');});
+  const tvGeometry=await p3tv.evaluate(()=>{
+    const cards=[...document.querySelectorAll('.party-card')];
+    return {
+      width:innerWidth,height:innerHeight,
+      cardRects:cards.map(c=>{const r=c.getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom}}),
+      cameraControlsHidden:getComputedStyle(document.getElementById('tv-camera-controls')).display==='none'
+    };
+  });
+  assert.equal(tvGeometry.width,1920);
+  assert.equal(tvGeometry.height,1080);
+  assert.equal(tvGeometry.cameraControlsHidden,true,'The camera controls should not cover the party HUD by default');
+  assert.ok(tvGeometry.cardRects.every(r=>r.left>=0&&r.top>=0&&r.right<=1920&&r.bottom<=1080),
+    'All six HUD cards must stay inside the 1920x1080 TV viewport');
   assert.doesNotMatch(await p3tv.locator('body').innerText(),/PRIVATE PC NOTE|PRIVATE DM MARKER|PRIVATE MONSTER/);
   await p3dm.evaluate(()=>{tabletopMode=true;render()});
   assert.equal(await p3dm.locator('.tabletop-shell').count(),1);
