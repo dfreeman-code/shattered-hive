@@ -641,7 +641,13 @@ async function ready(url){
     const classes=['Wizard','Rogue','Warlock','Ranger','Paladin','Fighter'];
     d.pcs=names.map((name,i)=>({id:'gather-hero-'+i,name,class:classes[i],level:1,species:species[i],
       status:'Active',hp:12,maxHp:12,ac:15,notes:'Do not change character '+i,bugHero:{dream:'Personal dream '+i,fear:'Private fear '+i}}));
-    d.christmasPrologueDraft={scenes:{'hero:gather-hero-0':{readAloud:'Protected Vismund solo draft'}}};
+    d.christmasPrologueDraft={scenes:Object.fromEntries(names.map((name,i)=>[
+      'hero:gather-hero-'+i,{
+        readAloud:i===0?'Protected Vismund solo draft':'Protected intro '+i,
+        clues:'PRIVATE UNIQUE SAVED CLUE '+i+' for '+name,
+        choices:'OPTIONAL UNRESOLVED CHOICE '+i+' — the player may decline the clue'
+      }
+    ]))};
     localStorage.setItem('shattered-hive-v1',JSON.stringify(d));
   });
   await gatheringPage.reload();
@@ -663,6 +669,20 @@ async function ready(url){
   assert.match(await gatheringPage.locator('#ar-checks').inputValue(),/FAILED CHECK/);
   assert.match(await gatheringPage.locator('#ar-choices').inputValue(),/IF NO ONE HELPS/);
   assert.match(await gatheringPage.locator('#ar-clues').inputValue(),/PRIVATE, OPTIONAL/);
+
+  const continuityPanel=gatheringPage.locator('.ar-gathering-continuity');
+  assert.equal(await continuityPanel.count(),1,'DM-only continuity panel should appear on gathering page');
+  assert.match(await continuityPanel.locator('summary').innerText(),/6\/6 solo introductions saved/);
+  await continuityPanel.locator('summary').click();
+  assert.equal(await continuityPanel.locator('.ar-gathering-solo').count(),6,'All six saved scripts must be listed');
+  for(let i=0;i<6;i++){
+    assert.match(await continuityPanel.innerText(),new RegExp('PRIVATE UNIQUE SAVED CLUE '+i));
+    assert.match(guidance,new RegExp('PRIVATE UNIQUE SAVED CLUE '+i));
+    assert.match(guidance,new RegExp('OPTIONAL UNRESOLVED CHOICE '+i));
+    assert.doesNotMatch(gathered,new RegExp('PRIVATE UNIQUE SAVED CLUE '+i),
+      'Private clue must not appear in spoken narration');
+  }
+
   assert.match(await gatheringPage.locator('#ar-music').inputValue(),/CUE C/);
   const gatheringPreview=await gatheringState();
   assert.deepEqual(gatheringPreview,gatheringBefore,'Viewing proposed gathering must not save anything');
@@ -670,6 +690,7 @@ async function ready(url){
   const gatheringSaved=await gatheringState();
   assert.match(gatheringSaved.christmasPrologueDraft.scenes.gathering.readAloud,/BEAT 4 — OPEN INVITATION/);
   assert.equal(await gatheringPage.getByRole('button',{name:'Prepare personalized gathering draft'}).isDisabled(),true);
+  assert.match(gatheringSaved.christmasPrologueDraft.scenes.gathering.dmNotes,/PRIVATE UNIQUE SAVED CLUE 5/);
   assert.deepEqual(gatheringSaved.pcs,gatheringBefore.pcs);
   assert.deepEqual(gatheringSaved.sheets,gatheringBefore.sheets);
   assert.deepEqual(gatheringSaved.christmasPrologueDraft.scenes['hero:gather-hero-0'],
