@@ -50,7 +50,11 @@ const assertWebp=async(page,path)=>{const resp=await page.request.get(BASE+'asse
    };
    const added=definitions.map(d=>({region:d[0],first:add[d[0]](before),second:add[d[0]](before),scene:presets[d[0]]()}));
    const ovFirst=mapChristmasCaperOverviewAddPure(before),ovSecond=mapChristmasCaperOverviewAddPure(before);
-   const links=mapChristmasCaperOverviewLinks(before);
+   const linkContainer=document.createElement('div');
+   linkContainer.innerHTML=mapChristmasCaperOverviewLinks(before);
+   const links=Array.from(linkContainer.querySelectorAll('button'),button=>({
+    label:button.textContent.trim(),handler:button.getAttribute('onclick'),disabled:button.disabled
+   }));
    return {added,ovFirst,ovSecond,sceneCount:before.scenes.length,legacyUnchanged:legacy===JSON.stringify(before.scenes.slice(0,1)),archiveUnchanged:archive===JSON.stringify(before.archivedScenes),targets:definitions.map(d=>({region:d[0],id:mapChristmasCaperOverviewTarget(before,d[0])?.id})),overview:before.scenes.find(m=>m.id===SH_CAPER_WORLD_OVERVIEW_ID),links,staticMapAssignments:ADVENTURE_ONE_SCENES.map((s,i)=>({scene:i+1,proposed:CHRISTMAS_SCENE_MAP_SUGGESTIONS[i],effective:adventureRunnerMapId(i)}))};
   },definitions);
   assert(result.legacyUnchanged&&result.archiveUnchanged,'Archived or original map modified');
@@ -64,7 +68,18 @@ const assertWebp=async(page,path)=>{const resp=await page.request.get(BASE+'asse
    assert.equal(s.revealed.length,2400);assert.equal(s.playerShared,false);
    assert.equal(s.storyLocations.length,7);
    assert.equal(result.targets[i].id,d[1],'world overview wrong destination '+d[0]);
-   assert(result.links.includes(d[0]==='tree-base'?'Enchanted Christmas Tree':s.name.split(' — ')[0]));
+   const expectedLabels={
+    'tree-base':'Enchanted Christmas Tree',
+    'gift-maze':'Great Gift Pile Maze',
+    'tinsel-bell':'Tinsel & Bell Crossing',
+    'frozen-berry':'Frozen Berry Clearing',
+    'glass-doors':'Three Glass Doors',
+    'starlight-shrine':'Starlight Root Shrine'
+   };
+   const buttons=result.links.filter(link=>link.label===expectedLabels[d[0]]);
+   assert.equal(buttons.length,1,'Expected exactly one overview button for '+d[0]);
+   assert.equal(buttons[0].disabled,false,'Overview button disabled for '+d[0]);
+   assert.equal(buttons[0].handler,'mapChristmasCaperOverviewOpen("'+d[0]+'")','Wrong overview handler for '+d[0]);
    await assertWebp(dm,d[2]);
   }
   await assertWebp(dm,'christmas-caper-world-overview-approved-top-down.webp');
