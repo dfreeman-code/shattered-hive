@@ -1,0 +1,27 @@
+name: Top-down Three Glass Doors safe addition
+on:
+  push:
+    branches: [feature/topdown-three-glass-doors-v1]
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'assets/maps/three-glass-doors-approved-top-down.webp'
+      - 'tests/topdown-three-glass-doors-smoke.cjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  three-glass-doors:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Chromium
+        run: |
+          npm install --no-save playwright@1.58.2
+          npx playwright install --with-deps chromium
+      - name: Check Three Glass Doors, fog and HDMI Player Display privacy
+        run: node tests/topdown-three-glass-doors-smoke.cjs
