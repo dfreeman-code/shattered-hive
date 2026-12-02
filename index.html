@@ -2195,7 +2195,7 @@ function christmasSceneStagingPanel(index){
  const encounters=linked.map(id=>db.encounters.find(x=>x.id===id)).filter(Boolean);
  const cue=stage.ambience?db.music.find(x=>x.id===stage.ambience):null;
  return '<section class="card ar-scene-staging" aria-label="Scene staging guide">'+
-  '<h4>DM staging guide · Scene '+(index+1)+'</h4>'+
+  '<h4>DM staging guide · Scene '+(index+1)+' — '+esc(stage.stage)+'</h4>'+
   '<p class="muted">Read-only preparation. Nothing here reveals a map to players, adds enemies, plays music, or records an outcome.</p>'+
   '<div class="ar-scene-stage-grid"><div><b>Story location</b><p>'+esc(stage.location)+'</p></div>'+
   '<div><b>Scene map</b><p>'+esc(mapText)+'</p></div>'+
