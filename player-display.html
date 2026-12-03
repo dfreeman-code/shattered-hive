@@ -120,7 +120,8 @@ body.tv-mode.party-hud-on main{padding:var(--party-band) 0}
 body.tv-mode.party-hud-on.tv-fit .board{width:min(100vw,calc((100dvh - var(--party-band) - var(--party-band))*var(--ratio,1)));max-height:calc(100dvh - var(--party-band) - var(--party-band))}
 body.tv-mode.party-hud-on.tv-fill .board{width:max(100vw,calc((100dvh - var(--party-band) - var(--party-band))*var(--ratio,1)));max-height:none}
 @media(max-height:650px){body.tv-mode.party-hud-on{--party-band:85px}}
-#tv-screen-report{display:none;position:fixed;right:14px;bottom:16px;z-index:33;max-width:min(460px,calc(100vw - 28px));padding:14px 18px;border:1px solid #b9ceaf;border-radius:12px;background:#0b231deb;color:#f5f4df;font:600 clamp(13px,1.2vw,18px)/1.55 system-ui;box-shadow:0 8px 24px #000a;white-space:pre-line;pointer-events:none}
+/* Center optional screen diagnostics between hero rows; never cover bottom HUD. */
+#tv-screen-report{display:none;position:fixed;right:14px;top:50%;transform:translateY(-50%);z-index:33;max-width:min(460px,calc(100vw - 28px));padding:14px 18px;border:1px solid #b9ceaf;border-radius:12px;background:#0b231deb;color:#f5f4df;font:600 clamp(13px,1.2vw,18px)/1.55 system-ui;box-shadow:0 8px 24px #000a;white-space:pre-line;pointer-events:none}
 body.tv-mode #tv-screen-report[data-visible="true"]{display:block}
 .map-ambient{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}
 .map-ambient .mote{position:absolute;width:var(--mote-size,9px);height:var(--mote-size,9px);border-radius:50%;left:var(--mote-x);top:var(--mote-y);background:radial-gradient(circle,#fffdea 0%,#e4d59999 30%,transparent 70%);filter:drop-shadow(0 0 5px #fff6c1b0);animation:map-mote-drift var(--mote-duration,7s) ease-in-out infinite alternate,map-mote-glow calc(var(--mote-duration,7s)*.65) ease-in-out infinite alternate;animation-delay:var(--mote-delay,0s)}
