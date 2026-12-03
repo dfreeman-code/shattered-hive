@@ -834,6 +834,7 @@ async function ready(url){
   // Phase 3 isolated dress rehearsal: six fictional PCs across Adventure Runner,
   // DM tabletop, fog movement, same-browser HDMI display and combat tracker.
   const p3ctx=await browser.newContext({viewport:{width:1920,height:1080}});
+  await p3ctx.route(/https?:\/\/[^/]+\.supabase\.co\//,route=>route.abort());
   const p3dm=await p3ctx.newPage(),p3errors=[];
   p3dm.on('pageerror',e=>p3errors.push(e.message));
   p3dm.on('dialog',d=>{void d.accept().catch(()=>{});});
@@ -866,12 +867,30 @@ async function ready(url){
   await p3dm.locator('.ar-scene').last().click();
   assert.match(await p3dm.locator('#ar-readAloud').inputValue(),/BEAT 4 — OPEN INVITATION/);
   await p3dm.getByRole('button',{name:'Continue to original Scene 1'}).first().click();
+  await p3dm.evaluate(()=>{
+   const ms=mapState();
+   [mapTopDownChristmasTreeAddPure,mapTopDownGiftPileMazeAddPure,mapTopDownTinselBellAddPure,mapTopDownFrozenBerryAddPure,mapTopDownThreeGlassDoorsAddPure,mapTopDownStarlightRootShrineAddPure,mapChristmasCaperOverviewAddPure].forEach(add=>add(ms));
+   save();render();
+  });
+  const expectedMaps=['','caper-tree-base-orthographic-v1','caper-tree-base-orthographic-v1','caper-frozen-berry-orthographic-v1','caper-glass-doors-orthographic-v1','caper-gift-maze-orthographic-v1','caper-starlight-shrine-orthographic-v1','caper-starlight-shrine-orthographic-v1','caper-tree-base-orthographic-v1','caper-starlight-shrine-orthographic-v1'];
   for(let i=0;i<10;i++){
    await p3dm.evaluate(i=>adventureRunnerGo(i),i);
    assert.match(await p3dm.locator('.ar-scene-staging').innerText(),/Opening cue:.*Exit cue:/s);
+   assert.equal(await p3dm.evaluate(i=>adventureRunnerMapId(i),i),expectedMaps[i]);
+   if(!expectedMaps[i]){
+    assert.ok(await p3dm.getByRole('button',{name:'Open battle map'}).isDisabled());
+    continue;
+   }
+   await p3dm.getByRole('button',{name:'Open battle map'}).click();
+   assert.equal(await p3dm.evaluate(()=>mapState().active),expectedMaps[i]);
+   assert.equal(await p3dm.evaluate(()=>currentMap().playerShared),false);
+   assert.equal(await p3dm.evaluate(()=>livePlayerSnapshot().scene),null);
+   await p3dm.getByRole('group',{name:'DM session shortcuts'}).getByRole('button',{name:'← Adventure Runner'}).click();
+   assert.equal(await p3dm.evaluate(()=>adventurePreviewIndex),i);
   }
   await p3dm.evaluate(()=>{
-   const ms=mapState(),m=ms.scenes.find(x=>x.id==='caper-tree-base-orthographic-v1')||ms.scenes[0];
+   const ms=mapState(),m=ms.scenes.find(x=>x.id==='caper-tree-base-orthographic-v1');
+   if(!m)throw Error('Redesigned Christmas Tree is required for this rehearsal');
    ms.active=m.id;ms.viewMode='dm';ms.fogTool='off';
    m.playerShared=false;m.fogVision2=false;m.autoRevealOnPcMove=true;m.revealed=[];
    m.dmMarkers=[{id:'secret-marker',x:14,y:14,label:'PRIVATE DM MARKER'}];
