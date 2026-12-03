@@ -59,6 +59,22 @@ try{
  await player.locator('#tv-controls-toggle').click();
  await player.locator('#tv-fill').click();
  assert.equal(await player.locator('#tv-camera-controls').evaluate(el=>getComputedStyle(el).display),'none');
+ // Optional Screen info must not obscure the bottom hero HUD or top names.
+ await player.locator('#tv-controls-toggle').click();
+ await player.locator('#tv-screen-button').click();
+ assert.equal(await player.locator('#tv-screen-report').getAttribute('data-visible'),'true');
+ const diagnostic=await player.locator('#tv-screen-report').boundingBox();
+ const upper=await player.locator('#party-top').boundingBox();
+ const lower=await player.locator('#party-bottom').boundingBox();
+ assert(diagnostic&&diagnostic.y>=upper.y+upper.height,
+  'Screen info diagnostic must not overlap upper character cards');
+ assert(diagnostic.y+diagnostic.height<=lower.y,
+  'Screen info diagnostic must not obscure lower character cards');
+ assert.equal(await player.locator('#tv-camera-controls').evaluate(el=>getComputedStyle(el).display),'none',
+  'Camera menu must remain collapsed when diagnostics are shown');
+ await player.locator('#tv-controls-toggle').click();
+ await player.locator('#tv-screen-button').click();
+ assert.equal(await player.locator('#tv-screen-report').getAttribute('data-visible'),'false');
 
  assert.match(await player.locator('#party-top .party-card').first().innerText(),/HP 10\/20/);
  assert.match(await player.locator('#party-top .party-card').first().innerText(),/Blessed/);
