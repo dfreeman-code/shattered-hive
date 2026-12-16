@@ -1011,7 +1011,7 @@ async function ready(url){
     assert.match(content,/Checks and consequences/);
     assert.match(content,/Player choices and alternate branches/);
     assert.match(content,/Music and sound cues/);
-    assert.equal(await panel.locator('.ar-reading-section').count(),9,'All nine references shown');
+    assert.equal(await panel.locator('.ar-cinematic-section').count(),9,'All nine references shown');
     assert.equal(await panel.locator('textarea,input,button').count(),0,'Reference is non-editable');
     if(i===0)assert.equal(await cinPage.locator('#ar-readAloud').inputValue(),'EXACT PRIVATE SOLO TEXT');
     if(i===6)assert.equal(await cinPage.locator('#ar-readAloud').inputValue(),'EXACT PRIVATE GATHERING TEXT');
@@ -1026,7 +1026,7 @@ async function ready(url){
     assert.match(content,/BEAT 1 — ENTER THE MOMENT/);
     assert.match(content,/BEAT 2 — THE WORLD RESPONDS/);
     assert.match(content,/BEAT 3 — PASS THE SPOTLIGHT/);
-    assert.equal(await panel.locator('.ar-reading-section').count(),9);
+    assert.equal(await panel.locator('.ar-cinematic-section').count(),9);
     if(i===0)assert.equal(await cinPage.locator('#ar-readAloud').inputValue(),'EXACT PRIVATE ADVENTURE SCENE 1');
   }
   const cinAfter=await cinState();
