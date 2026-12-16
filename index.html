@@ -2361,17 +2361,24 @@ function christmasCinematicReference(kind,source){
  const stage=kind==='adventure'?CHRISTMAS_SCENE_STAGING[source]:null;
  const linked=kind==='adventure'?christmasSceneEncounterIds(source).map(id=>CHRISTMAS_PREP_ENCOUNTERS.find(x=>x.id===id)?.name).filter(Boolean):[];
  const cue=CHRISTMAS_PREP_MUSIC.find(x=>x.id===music);
+ const polish=kind==='adventure'?CHRISTMAS_CINEMATIC_POLISH_ADVENTURE[source]:
+  kind==='gathering'?CHRISTMAS_CINEMATIC_POLISH_GATHERING:
+  CHRISTMAS_CINEMATIC_POLISH_SOLO.find(x=>x[0]===String(source?.pc?.name||'').trim().replace(/\s*\.\s*/g,'.').replace(/\s+/g,' ').toLowerCase());
+ const performance=kind==='gathering'?polish?.voice:polish?.[1];
+ const conversations=kind==='gathering'?polish?.dialogue:polish?.[2];
+ const agency=kind==='gathering'?polish?.branches:polish?.[3];
+ const staging=kind==='gathering'?polish?.stage:polish?.[4];
  return {
   readAloud:'BEAT 1 — ENTER THE MOMENT (read aloud)\n'+setting+
    '\n\nPAUSE — Ask what the heroes notice or do. Do not read ahead.\n\n'+
    'BEAT 2 — THE WORLD RESPONDS (read aloud after player action)\n'+reveal+
    '\n\nBEAT 3 — PASS THE SPOTLIGHT (read aloud)\n'+pause,
-  npcDialogue:npc+'\n\nDM VOICE CUES: Change pace, volume and mannerism for each NPC. Only use conditional answers when players ask relevant questions.',
+  npcDialogue:npc+'\n\nOPTIONAL EXTENDED NPC RESPONSES (only when relevant):\n'+(conversations||'')+'\n\nDM VOICE CUES: Change pace and volume for each NPC. Conditional answers are suggestions, never mandatory facts.',
   checks:checks+'\n\nFAIL FORWARD: A failed check changes tension, time or detail; it never locks the next narrative beat. Do not force resource expenditure.',
-  choices:choices+'\n\nPLAYER PAUSE: Ask "What do you do?" Give room for a third option, and respond to what actually happens.',
+  choices:choices+'\n\nPLAYER RESPONSE OPTIONS:\n'+(agency||'')+'\n\nPLAYER PAUSE: Ask "What do you do?" Give room for a third option, and respond to what actually happens.',
   dmNotes:'CINEMATIC REFERENCE — '+title+
    '\nThis is optional performance narration and not a replacement for a saved approved script. Read a beat, pause, listen and adapt. Never declare player choices, relationships or inventory outcomes.'+
-   (stage?'\nSTAGING: '+stage.location+'. '+stage.intro+'\nEXIT: '+stage.exit:'')+
+   '\nPERFORMANCE & DELIVERY: '+(performance||'Read slowly and pause for player choices.')+'\nAT-THE-TABLE SEQUENCE: '+(staging||'Pause, let the hero respond and keep the canonical transition.')+(stage?'\nESTABLISHED STAGING: '+stage.location+'. '+stage.intro+'\nEXIT: '+stage.exit:'')+
    (context?.dmNotes?'\nESTABLISHED DM CONTEXT (excerpt): '+String(context.dmNotes).slice(0,700):''),
   encounters:linked.length?'Optional prepared encounter(s): '+linked.join('; ')+'. No automatic spawn or initiative.':
    'This is a roleplay or exploration beat. There is no required combat, damage or initiative.',
