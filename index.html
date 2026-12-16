@@ -2347,7 +2347,7 @@ const CHRISTMAS_CINEMATIC_ADVENTURE=[["Welcome to Hearthhollow","The village squ
 function christmasCinematicReference(kind,source){
  const record=kind==='adventure'?CHRISTMAS_CINEMATIC_ADVENTURE[source]:
   kind==='gathering'?CHRISTMAS_CINEMATIC_GATHERING:
-  CHRISTMAS_CINEMATIC_SOLO.find(x=>x[0]===String(source?.pc?.name||'').trim().replace(/\s*\.\s*/g,'.').replace(/\s+/g,' ').toLowerCase());
+  CHRISTMAS_CINEMATIC_SOLO.find(x=>x[0]===String(source?.pc?.name||'').trim().replace(/\s*\.\s*/g,'.').replace(/\s+/g,' ').toLowerCase())?.slice(1);
  if(!record)return null;
  const [title,setting,reveal,pause,npc,checks,choices,music]=record;
  const context=kind==='adventure'?adventureRunnerScene(source):
