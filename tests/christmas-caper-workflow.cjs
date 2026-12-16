@@ -968,6 +968,79 @@ async function ready(url){
   assert.deepEqual(p3errors,[],'Phase 3 browser JS errors');
   await p3ctx.close();
 
+  // Cinematic module is an optional, read-only overlay for 6 heroes, gathering, and all 10 scenes.
+  // Use synthetic data: never request Supabase or touch a real family's saved drafts.
+  const cinContext=await browser.newContext({viewport:{width:1440,height:900}});
+  await cinContext.route(/https?:\/\/[^/]+\.supabase\.co\//,route=>route.abort());
+  const cinPage=await cinContext.newPage(),cinErrors=[];
+  cinPage.on('pageerror',e=>cinErrors.push(e.message));
+  cinPage.on('dialog',d=>{void d.accept().catch(()=>{});});
+  await cinPage.goto('http://127.0.0.1:8767/index.html');
+  await cinPage.evaluate(()=>{
+    const data=JSON.parse(localStorage.getItem('shattered-hive-v1'));
+    const names=['Vismund Cygnus','David','Snoop Bugg','Dr.Newton Sparknic','Mister Potts','Jawshua Red Hawk'];
+    const species=['Spiderkin','Mantisborn','Spiderkin','Firefly Folk','Beetlekin','Antfolk'];
+    const classes=['Wizard','Rogue','Warlock','Ranger','Paladin','Fighter'];
+    data.pcs=names.map((name,i)=>({id:'cin-'+i,name,species:species[i],class:classes[i],level:1,status:'Active',
+      hp:12,maxHp:12,ac:15,notes:'Protected personal notes '+i,bugHero:{dream:'Private dream '+i,fear:'Private fear '+i}}));
+    data.christmasPrologueDraft={scenes:{
+      'hero:cin-0':{readAloud:'EXACT PRIVATE SOLO TEXT',dmNotes:'Custom private DM notes',clues:'Secret private clue'},
+      gathering:{readAloud:'EXACT PRIVATE GATHERING TEXT',npcDialogue:'Approved Mayor Maribel speech'}
+    }};
+    data.adventureScriptDraft={adventureId:'vesper-adventure-1',scenes:{
+      'a1-scene-01':{readAloud:'EXACT PRIVATE ADVENTURE SCENE 1',npcDialogue:'Approved character dialogue'}
+    }};
+    localStorage.setItem('shattered-hive-v1',JSON.stringify(data));
+  });
+  await cinPage.reload();
+  const cinState=()=>cinPage.evaluate(()=>JSON.parse(localStorage.getItem('shattered-hive-v1')));
+  const cinBefore=await cinState();
+  await cinPage.evaluate(()=>goto('runner'));
+  await cinPage.getByRole('button',{name:'Open Hero Introductions'}).click();
+  assert.equal(await cinPage.locator('.ar-scene').count(),7);
+  for(let i=0;i<7;i++){
+    await cinPage.locator('.ar-scene').nth(i).click();
+    const panel=cinPage.locator('.ar-cinematic-script');
+    assert.equal(await panel.count(),1,'All prologues offer a cinematic reference');
+    await panel.locator('summary').click();
+    const content=await panel.innerText();
+    assert.match(content,/BEAT 1 — ENTER THE MOMENT/);
+    assert.match(content,/BEAT 2 — THE WORLD RESPONDS/);
+    assert.match(content,/BEAT 3 — PASS THE SPOTLIGHT/);
+    assert.match(content,/NPC dialogue and reactions/);
+    assert.match(content,/Checks and consequences/);
+    assert.match(content,/Player choices and alternate branches/);
+    assert.match(content,/Music and sound cues/);
+    assert.equal(await panel.locator('.ar-cinematic-section').count(),9,'All nine references shown');
+    assert.equal(await panel.locator('textarea,input,button').count(),0,'Reference is non-editable');
+    if(i===0)assert.equal(await cinPage.locator('#ar-readAloud').inputValue(),'EXACT PRIVATE SOLO TEXT');
+    if(i===6)assert.equal(await cinPage.locator('#ar-readAloud').inputValue(),'EXACT PRIVATE GATHERING TEXT');
+  }
+  await cinPage.getByRole('button',{name:'Continue to original Scene 1'}).first().click();
+  for(let i=0;i<10;i++){
+    await cinPage.evaluate(i=>adventureRunnerGo(i),i);
+    const panel=cinPage.locator('.ar-cinematic-script');
+    assert.equal(await panel.count(),1,'Every canonical adventure scene has a cinematic reference');
+    await panel.locator('summary').click();
+    const content=await panel.innerText();
+    assert.match(content,/BEAT 1 — ENTER THE MOMENT/);
+    assert.match(content,/BEAT 2 — THE WORLD RESPONDS/);
+    assert.match(content,/BEAT 3 — PASS THE SPOTLIGHT/);
+    assert.equal(await panel.locator('.ar-cinematic-section').count(),9);
+    if(i===0)assert.equal(await cinPage.locator('#ar-readAloud').inputValue(),'EXACT PRIVATE ADVENTURE SCENE 1');
+  }
+  const cinAfter=await cinState();
+  assert.deepEqual(cinAfter.pcs,cinBefore.pcs,'Cinematic references never mutate characters');
+  assert.deepEqual(cinAfter.sheets,cinBefore.sheets,'Cinematic references never mutate sheets');
+  assert.deepEqual(cinAfter.christmasPrologueDraft,cinBefore.christmasPrologueDraft,'Approved intro drafts remain exact');
+  assert.deepEqual(cinAfter.adventureScriptDraft,cinBefore.adventureScriptDraft,'Approved adventure draft remains exact');
+  assert.deepEqual(cinAfter.christmasSceneMaps,cinBefore.christmasSceneMaps,'Manual map choices remain exact');
+  assert.deepEqual(cinAfter.decisions,cinBefore.decisions,'Player choices remain undecided');
+  assert.equal(cinAfter.campaign.session,cinBefore.campaign.session,'No campaign advancement');
+  assert.equal(cinAfter.sessions.find(x=>x.id==='vesper-session-1').status,'Planned');
+  assert.deepEqual(cinErrors,[],'No cinematic browser JS exceptions');
+  await cinContext.close();
+
   const after=await read();
   assert.equal(after.campaign.session,0);
   assert.equal(after.sessions.find(x=>x.id==='vesper-session-1').status,'Planned');
