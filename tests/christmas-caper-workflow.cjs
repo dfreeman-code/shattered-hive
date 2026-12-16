@@ -1011,6 +1011,10 @@ async function ready(url){
     assert.match(content,/Checks and consequences/);
     assert.match(content,/Player choices and alternate branches/);
     assert.match(content,/Music and sound cues/);
+    assert.match(content,/OPTIONAL EXTENDED NPC RESPONSES/,'Expanded dialogue must be present');
+    assert.match(content,/PERFORMANCE & DELIVERY:/,'Read-only performance guidance must be present');
+    assert.match(content,/AT-THE-TABLE SEQUENCE:/,'Read-only map and transition guidance must be present');
+    assert.match(content,/PLAYER RESPONSE OPTIONS:/,'Player agency guidance must be present');
     assert.equal(await panel.locator('.ar-cinematic-section').count(),9,'All nine references shown');
     assert.equal(await panel.locator('textarea,input,button').count(),0,'Reference is non-editable');
     if(i===0)assert.equal(await cinPage.locator('#ar-readAloud').inputValue(),'EXACT PRIVATE SOLO TEXT');
@@ -1027,6 +1031,14 @@ async function ready(url){
     assert.match(content,/BEAT 2 — THE WORLD RESPONDS/);
     assert.match(content,/BEAT 3 — PASS THE SPOTLIGHT/);
     assert.equal(await panel.locator('.ar-cinematic-section').count(),9);
+    assert.match(content,/OPTIONAL EXTENDED NPC RESPONSES/);
+    assert.match(content,/PERFORMANCE & DELIVERY:/);
+    assert.match(content,/AT-THE-TABLE SEQUENCE:/);
+    assert.match(content,/PLAYER RESPONSE OPTIONS:/);
+    assert.equal(await panel.locator('textarea,input,button').count(),0);
+    if(i===5)assert.match(content,/IF CALLED A LIAR/,'Thief responds to player doubt');
+    if(i===6)assert.match(content,/IF OFFERED LIGHT/,'Guardian has peaceful response');
+    if(i===4)assert.match(content,/IF THEY OPEN THE WRONG DOOR/,'Puzzle fails forward');
     if(i===0)assert.equal(await cinPage.locator('#ar-readAloud').inputValue(),'EXACT PRIVATE ADVENTURE SCENE 1');
   }
   const cinAfter=await cinState();
