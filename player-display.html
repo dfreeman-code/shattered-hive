@@ -166,6 +166,18 @@ body.ambient-off .map-ambient{display:none}
 }
 
 body.tv-mode::before,body.tv-mode::after{position:fixed}
+
+/* Opt-in initiative only; use a narrow side rail that never moves the existing HUD or map. */
+#tv-initiative[hidden]{display:none!important}
+#tv-initiative{display:none;position:fixed;z-index:25;left:clamp(10px,1.5vw,20px);top:50%;transform:translateY(-50%);width:clamp(170px,18vw,265px);max-height:42vh;overflow:auto;padding:10px;border-radius:12px;border:1px solid #bbad7b;background:#0a201bec;color:#fffae5;box-shadow:0 4px 18px #000a;pointer-events:none}
+body.tv-mode #tv-initiative:not([hidden]){display:block}
+#tv-initiative>strong{display:block;font:700 clamp(13px,1.1vw,18px) Georgia,serif;margin-bottom:7px}
+.tv-initiative-turn{display:flex;align-items:center;gap:6px;min-width:0;padding:5px 6px;border-top:1px solid #456655;font-size:clamp(11px,.95vw,15px)}
+.tv-initiative-active{background:#355d38;border-radius:6px;color:#fff3ba}
+.tv-initiative-index{font-size:11px;color:#b3cbbb;min-width:15px}
+.tv-initiative-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.tv-initiative-now{font-size:10px;font-weight:850;letter-spacing:.04em}
+@media(max-width:780px){#tv-initiative{width:155px;max-height:32vh;top:50%}}
 </style>
 </head>
 <body>
@@ -176,6 +188,7 @@ body.tv-mode::before,body.tv-mode::after{position:fixed}
 </header>
 <button type="button" id="tv-controls-toggle" aria-label="Show TV controls" aria-expanded="false" aria-controls="tv-camera-controls" title="Show TV controls">⚙</button><div id="tv-camera-controls" role="group" aria-label="Television map presentation"><button type="button" id="tv-fit" aria-pressed="false">Fit whole map</button><button type="button" id="tv-fill" aria-pressed="true">Fill TV</button><button type="button" id="tv-ambient" aria-pressed="true">✨ Effects On</button><button type="button" id="tv-party-toggle" aria-pressed="true" title="Show character cards in TV Mode">Party HUD On</button><button type="button" id="tv-screen-button" aria-pressed="false" aria-controls="tv-screen-report">Screen info</button></div><div id="tv-screen-report" role="status" aria-live="polite" data-visible="false"></div>
 <div id="tv-hud" aria-hidden="true"><div id="tv-hud-scene"></div><div id="tv-hud-status" data-online="false">Connecting…</div></div><button type="button" id="tv-mode-exit" aria-label="Exit TV Mode" title="Exit TV Mode (Esc)">✕ Exit TV Mode</button>
+<section id="tv-initiative" aria-label="Shared initiative order" aria-live="polite" hidden></section>
 <section id="party-top" class="party-hud" aria-label="Party status top row"></section><section id="party-bottom" class="party-hud" aria-label="Party status bottom row"></section><main id="stage"><div class="placeholder"><h1>🐛 Waiting for the Dungeon Master</h1><p>Keep the DM tab open on this computer. Shared maps, revealed terrain, and visible tokens will appear here automatically.</p></div></main>
 <footer id="footer">Player-safe display · Read-only · Same-browser session</footer>
 <script>
@@ -243,10 +256,34 @@ function renderPartyHud(party){
   (i<3?top:bottom).append(card);
  }
 }
+
+/* Render only the explicit, sanitized initiative projection sent by the DM.
+   Never load the campaign, hidden combat names, initiative totals or saved data. */
+function renderInitiative(strip){
+ const el=document.getElementById('tv-initiative');
+ el.replaceChildren();
+ if(!strip||!Array.isArray(strip.order)||!strip.order.length){el.hidden=true;return;}
+ const round=Number(strip.round),turn=Number(strip.turn);
+ if(!Number.isInteger(round)||round<1||!Number.isInteger(turn)||turn<0||turn>=strip.order.length){el.hidden=true;return;}
+ const title=document.createElement('strong');title.textContent='Initiative · Round '+round;
+ el.append(title);
+ for(const [i,p] of strip.order.slice(0,30).entries()){
+  if(!p||typeof p.name!=='string'||!['PC','Opponent'].includes(p.kind))continue;
+  const item=document.createElement('div');item.className='tv-initiative-turn'+(i===turn?' tv-initiative-active':'');
+  if(i===turn)item.setAttribute('aria-current','step');
+  const order=document.createElement('span');order.className='tv-initiative-index';order.textContent=String(i+1);
+  const name=document.createElement('span');name.className='tv-initiative-name';name.textContent=(p.kind==='PC'?p.name:'Opponent').slice(0,80);
+  item.append(order,name);
+  if(i===turn){const now=document.createElement('span');now.className='tv-initiative-now';now.textContent='NOW';item.append(now);}
+  el.append(item);
+ }
+ el.hidden=false;
+}
+
 function playerRender(packet){
  const scene=packet?.scene;
- if(!scene){document.getElementById('party-top').replaceChildren();document.getElementById('party-bottom').replaceChildren();waiting(packet?.notice||'The DM has not shared a map.');footer.textContent='Player-safe display · Waiting for a shared map';return}
- tvHudScene.textContent=String(scene.name||'Shared map').slice(0,100);renderPartyHud(packet?.party);
+ if(!scene){renderInitiative(null);document.getElementById('party-top').replaceChildren();document.getElementById('party-bottom').replaceChildren();waiting(packet?.notice||'The DM has not shared a map.');footer.textContent='Player-safe display · Waiting for a shared map';return}
+ tvHudScene.textContent=String(scene.name||'Shared map').slice(0,100);renderPartyHud(packet?.party);renderInitiative(packet?.initiative);
  const cols=Number(scene.cols),rows=Number(scene.rows);
  if(!Number.isInteger(cols)||!Number.isInteger(rows)||cols<4||cols>100||rows<4||rows>100)return;
  const reveal=new Set((Array.isArray(scene.revealed)?scene.revealed:[]).filter(x=>Number.isInteger(x)&&x>=0&&x<cols*rows));

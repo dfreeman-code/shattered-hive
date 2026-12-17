@@ -1053,6 +1053,85 @@ async function ready(url){
   assert.deepEqual(cinErrors,[],'No cinematic browser JS exceptions');
   await cinContext.close();
 
+  // Initiative display is opt-in, uses existing combat turns and never alters live campaign data.
+  const initCtx=await browser.newContext({viewport:{width:1440,height:900}});
+  await initCtx.route(/https?:\/\/[^/]+\.supabase\.co\//,route=>route.abort());
+  const initPage=await initCtx.newPage(),initErrors=[];
+  initPage.on('pageerror',e=>initErrors.push(e.message));
+  initPage.on('dialog',d=>{void d.accept().catch(()=>{});});
+  await initPage.goto('http://127.0.0.1:8767/index.html');
+  await initPage.evaluate(()=>{
+    const key='shattered-hive-v1',data=JSON.parse(localStorage.getItem(key));
+    data.pcs=[
+      {id:'init-vismund',name:'Vismund Cygnus',class:'Wizard',species:'Spiderkin',level:1,status:'Active',hp:8,maxHp:8,ac:12},
+      {id:'init-david',name:'David',class:'Rogue',species:'Mantisborn',level:1,status:'Active',hp:10,maxHp:10,ac:14}
+    ];
+    data.combat={name:'Synthetic Christmas encounter',round:1,turn:0,active:false,participants:[],history:[]};
+    localStorage.setItem(key,JSON.stringify(data));
+  });
+  await initPage.reload();
+  const initBefore=await initPage.evaluate(()=>JSON.parse(localStorage.getItem('shattered-hive-v1')));
+  await initPage.evaluate(()=>goto('combat'));
+  assert.equal(await initPage.locator('#combat-share-tv').isChecked(),false,'TV sharing must be off by default');
+  await initPage.evaluate(()=>{
+    combatAddPC('init-vismund');
+    combatAddPC('init-david');
+    combatAddCustom;
+    const c=combatState();
+    c.participants.push({id:'synthetic-mite',name:'Hidden Secret Mite',kind:'Enemy',init:13,hp:6,maxHp:6,ac:12,conditions:[],notes:'DM secret'});
+    c.participants.find(x=>x.pcId==='init-vismund').init=11;
+    c.participants.find(x=>x.pcId==='init-david').init=19;
+    save();render();
+  });
+  const initNames=await initPage.locator('.combat-initiative-card strong').allInnerTexts();
+  assert.deepEqual(initNames,['Vismund Cygnus','David','Hidden Secret Mite'],'Preview follows existing unsorted combat state');
+  await initPage.getByRole('button',{name:'Roll manually, then start / sort'}).click();
+  assert.deepEqual(await initPage.locator('.combat-initiative-card strong').allInnerTexts(),
+   ['David','Hidden Secret Mite','Vismund Cygnus'],'Existing combatSort owns initiative order');
+  assert.match(await initPage.locator('.combat-initiative-current').innerText(),/David/);
+  assert.equal(await initPage.evaluate(()=>combatInitiativePlayerProjection()),null,'DM does not share initiative by default');
+  await initPage.locator('#combat-share-tv').check();
+  const safe=await initPage.evaluate(()=>combatInitiativePlayerProjection());
+  assert.deepEqual(safe.order.map(x=>x.name),['David','Opponent','Vismund Cygnus']);
+  assert.equal(safe.round,1);
+  assert.equal(safe.turn,0);
+  assert.doesNotMatch(JSON.stringify(safe),/Hidden Secret Mite|DM secret|hp|ac|notes|init/);
+  await initPage.getByRole('button',{name:'Next turn →'}).click();
+  assert.match(await initPage.locator('.combat-initiative-current').innerText(),/Hidden Secret Mite/);
+  assert.equal((await initPage.evaluate(()=>combatInitiativePlayerProjection())).turn,1);
+  await initPage.evaluate(()=>{combatNext();combatNext();});
+  const round2=await initPage.evaluate(()=>combatInitiativePlayerProjection());
+  assert.equal(round2.round,2);
+  assert.equal(round2.turn,0);
+  await initPage.getByRole('button',{name:'← Previous'}).click();
+  assert.equal((await initPage.evaluate(()=>combatInitiativePlayerProjection())).round,1);
+  assert.equal((await initPage.evaluate(()=>combatInitiativePlayerProjection())).turn,2);
+  const initAfter=await initPage.evaluate(()=>JSON.parse(localStorage.getItem('shattered-hive-v1')));
+  assert.deepEqual(initAfter.pcs,initBefore.pcs);
+  assert.deepEqual(initAfter.sheets,initBefore.sheets);
+  assert.deepEqual(initAfter.christmasPrologueDraft,initBefore.christmasPrologueDraft);
+  assert.deepEqual(initAfter.adventureScriptDraft,initBefore.adventureScriptDraft);
+  assert.deepEqual(initAfter.christmasSceneMaps,initBefore.christmasSceneMaps);
+  assert.deepEqual(initAfter.decisions,initBefore.decisions);
+  assert.equal(initAfter.campaign.session,0);
+  assert.equal(Object.prototype.hasOwnProperty.call(initAfter,'combatInitiativeTvVisible'),false);
+  await initPage.reload();
+  await initPage.evaluate(()=>goto('combat'));
+  assert.equal(await initPage.locator('#combat-share-tv').isChecked(),false,'Visibility reverts to OFF on reload');
+  assert.equal(await initPage.evaluate(()=>combatInitiativePlayerProjection()),null);
+  const viewer=await initCtx.newPage();
+  viewer.on('pageerror',e=>initErrors.push(e.message));
+  await viewer.goto('http://127.0.0.1:8767/player-display.html');
+  await viewer.evaluate(strip=>renderInitiative(strip),round2);
+  assert.equal(await viewer.locator('#tv-initiative .tv-initiative-turn').count(),3);
+  assert.deepEqual(await viewer.locator('.tv-initiative-name').allInnerTexts(),['David','Opponent','Vismund Cygnus']);
+  assert.equal(await viewer.locator('.tv-initiative-active').count(),1);
+  assert.equal(await viewer.locator('#tv-initiative').getAttribute('hidden'),null);
+  await viewer.evaluate(()=>renderInitiative(null));
+  assert.notEqual(await viewer.locator('#tv-initiative').getAttribute('hidden'),null);
+  assert.deepEqual(initErrors,[],'No initiative browser errors');
+  await initCtx.close();
+
   const after=await read();
   assert.equal(after.campaign.session,0);
   assert.equal(after.sessions.find(x=>x.id==='vesper-session-1').status,'Planned');
