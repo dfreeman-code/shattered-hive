@@ -1132,6 +1132,58 @@ async function ready(url){
   assert.deepEqual(initErrors,[],'No initiative browser errors');
   await initCtx.close();
 
+
+  // Five optional encounter run cards remain independent of all approved campaign records.
+  const encounterCtx=await browser.newContext({viewport:{width:1440,height:900}});
+  await encounterCtx.route(/https?:\/\/[^/]+\.supabase\.co\//,r=>r.abort());
+  const encounterPage=await encounterCtx.newPage(),encounterErrors=[];
+  encounterPage.on('pageerror',e=>encounterErrors.push(e.message));
+  encounterPage.on('dialog',d=>{void d.accept().catch(()=>{});});
+  await encounterPage.goto('http://127.0.0.1:8767/index.html');
+  const encounterBefore=await encounterPage.evaluate(()=>JSON.parse(localStorage.getItem('shattered-hive-v1')));
+  await encounterPage.evaluate(()=>goto('runner'));
+  const expectedCards={0:0,1:1,2:1,3:1,4:1,5:1,6:1,7:0,8:0,9:0};
+  for(let i=0;i<10;i++){
+    await encounterPage.evaluate(i=>adventureRunnerGo(i),i);
+    const panel=encounterPage.locator('.ar-combat-run-cards');
+    assert.equal(await panel.count(),expectedCards[i]?1:0,'Run cards only for canonical encounter scenes');
+    if(expectedCards[i]){
+      assert.equal(await panel.locator('.ar-combat-run-card').count(),1);
+      await panel.locator('summary').click();
+      const all=await panel.innerText();
+      for(const label of ['Read aloud','When to roll initiative','Stat block or checks','Behavior / turn beats','Battlefield and terrain','Noncombat solutions','Level 1 safety and scaling','Outcomes and continuity','Map','Music and effects']){
+       assert.ok(all.includes(label),'Encounter card includes '+label);
+      }
+      assert.equal(await panel.locator('button,input,textarea').count(),0,'Encounter cards must be read-only');
+      if(i===5){
+        assert.match(all,/The Ribbon Snare/);
+        assert.match(all,/not controlling it|not evidence the thief/,'The thief is never accused by the optional hazard');
+        assert.match(all,/AC 12/);
+      }
+      if(i===6){
+        assert.match(all,/24 if the party has spent resources/);
+        assert.match(all,/Three meaningful successes/);
+      }
+    }
+  }
+  const encounterAfter=await encounterPage.evaluate(()=>JSON.parse(localStorage.getItem('shattered-hive-v1')));
+  for(const key of ['pcs','sheets','christmasPrologueDraft','adventureScriptDraft','christmasSceneMaps','decisions','encounters','music','combat','maps','campaign','sessions','quests']){
+   assert.deepEqual(encounterAfter[key],encounterBefore[key],'Reading encounter cards must preserve '+key);
+  }
+  await encounterPage.evaluate(()=>goto('combat'));
+  assert.equal(await encounterPage.locator('#combatPresetSelect option[value="ribbon"]').count(),1,'Ribbon Wisp remains optional in existing tracker');
+  await encounterPage.evaluate(()=>{
+    const c=combatState();
+    c.participants=[];c.round=1;c.turn=0;c.active=false;
+  });
+  await encounterPage.locator('#combatPresetSelect').selectOption('ribbon');
+  await encounterPage.getByRole('button',{name:'+ Add enemy'}).click();
+  const ribbon=await encounterPage.evaluate(()=>combatState().participants.at(-1));
+  assert.equal(ribbon.name,'Ribbon Snare Wisp (optional draft)');
+  assert.equal(ribbon.hp,8);assert.equal(ribbon.ac,12);assert.equal(ribbon.init,1);
+  assert.deepEqual(encounterErrors,[],'No encounter scene or combat JS errors');
+  await encounterCtx.close();
+
   const after=await read();
   assert.equal(after.campaign.session,0);
   assert.equal(after.sessions.find(x=>x.id==='vesper-session-1').status,'Planned');
