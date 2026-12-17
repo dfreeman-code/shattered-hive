@@ -1146,7 +1146,7 @@ async function ready(url){
   for(let i=0;i<10;i++){
     await encounterPage.evaluate(i=>adventureRunnerGo(i),i);
     const panel=encounterPage.locator('.ar-combat-run-cards');
-    assert.equal(await panel.count(),expectedCards[i]?'1'*1:0,'Run cards only for canonical encounter scenes');
+    assert.equal(await panel.count(),expectedCards[i]?1:0,'Run cards only for canonical encounter scenes');
     if(expectedCards[i]){
       assert.equal(await panel.locator('.ar-combat-run-card').count(),1);
       await panel.locator('summary').click();
