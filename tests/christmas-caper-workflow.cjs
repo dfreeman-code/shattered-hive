@@ -1774,6 +1774,38 @@ async function guardedClick(p,locator){
   assert.doesNotMatch(qaAfterScenes.sessionJournal.sessions['vesper-session-1'].approved.text,
     /ACCEPTANCE PRIVATE|King Vesper|Queen Aurelia/);
 
+
+  // Map-to-TV handoff in the same rehearsal. Everything here is synthetic and
+  // intentionally changed by the DM, not by passive scene preparation.
+  await qaPage.evaluate(()=>{
+    const ms=mapState();
+    mapTopDownChristmasTreeAddPure(ms);
+    const m=ms.scenes.find(x=>x.id==='caper-tree-base-orthographic-v1');
+    if(!m)throw Error('Approved Christmas Tree map is missing');
+    ms.active=m.id;ms.viewMode='dm';ms.fogTool='off';
+    m.playerShared=false;m.fogVision2=false;m.autoRevealOnPcMove=true;m.revealed=[];
+    m.dmMarkers=[{id:'acceptance-private-marker',x:14,y:14,label:'ACCEPTANCE PRIVATE DM MARKER'}];
+    m.tokens=db.pcs.map((p,i)=>({id:'qa-hero-token-'+i,kind:'pc',ref:p.id,name:p.name,x:2+i,y:2}));
+    m.tokens.push({id:'qa-private-enemy',kind:'monster',name:'ACCEPTANCE PRIVATE MONSTER',x:14,y:14});
+    save();goto('maps');
+  });
+  assert.equal(await qaPage.evaluate(()=>livePlayerSnapshot().scene),null,
+    'Map must remain unshared until DM explicitly approves it');
+  const qaFog=await qaPage.evaluate(()=>{
+    const m=currentMap();
+    m.playerShared=true;
+    mapMove(m.tokens[0],5,2);
+    const snap=livePlayerSnapshot();
+    return {id:m.id,hasScene:!!snap.scene,revealed:m.revealed.length,
+      movedCell:m.revealed.includes(mapIndex(m,5,2)),
+      privateEnemy:snap.scene.tokens.some(t=>t.id==='qa-private-enemy'),
+      serialized:JSON.stringify(snap)};
+  });
+  assert.ok(qaFog.hasScene&&qaFog.revealed>0&&qaFog.movedCell,
+    'Shared map must reveal explored tiles after DM token movement');
+  assert.equal(qaFog.privateEnemy,false,'Hidden enemies never appear on player maps');
+  assert.doesNotMatch(qaFog.serialized,/ACCEPTANCE PRIVATE DM MARKER|ACCEPTANCE PRIVATE MONSTER|ACCEPTANCE PRIVATE PC NOTE/);
+
   // HDMI-style second tab and privacy boundary; no physical television is claimed.
   const tvPage=await qaContext.newPage();
   tvPage.on('pageerror',e=>qaErrors.push(e.message));
@@ -1783,10 +1815,12 @@ async function guardedClick(p,locator){
   await tvPage.waitForFunction(()=>document.querySelectorAll('.party-card').length===6);
   assert.equal(await tvPage.locator('.party-card').count(),6);
   const tvText=await tvPage.locator('body').innerText();
+  assert.match(tvText,/Vismund Cygnus/);
   assert.doesNotMatch(tvText,/tiny traveler|ACCEPTANCE PRIVATE|King Vesper|Queen Aurelia/,
     'Player TV never receives DM journal, secrets or script text');
 
   // Save-failure recovery in the same playthrough: stop navigation and retain text.
+  await qaPage.evaluate(()=>goto('runner'));
   await qaPage.locator('#ar-readAloud').fill('ACCEPTANCE UNSAVED NARRATION');
   await qaPage.evaluate(()=>{
     const prior=Storage.prototype.setItem;
