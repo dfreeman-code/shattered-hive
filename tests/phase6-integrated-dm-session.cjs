@@ -59,8 +59,14 @@ const names=['QA Beetlekin Paladin','QA Antfolk Fighter','QA Mantisborn Rogue','
   await check('Runner previews introductions, all ten scenes and their linked maps',async()=>{
    await page.evaluate(()=>goto('runner'));
    await page.getByRole('button',{name:'Open Hero Introductions'}).click();
+   assert.equal(await page.locator('.ar-transition-dialog').count(),1);
+   await page.locator('#ar-transition-decisions').check();
+   await page.getByRole('button',{name:'Confirm next scene'}).click();
    assert.equal(await page.locator('.ar-scene').count(),7);
    await page.getByRole('button',{name:'Continue to original Scene 1'}).first().click();
+   assert.equal(await page.locator('.ar-transition-dialog').count(),1);
+   await page.locator('#ar-transition-decisions').check();
+   await page.getByRole('button',{name:'Confirm next scene'}).click();
    const used=new Set();
    for(let i=0;i<10;i++){
     await page.evaluate(i=>adventureRunnerGo(i),i);
