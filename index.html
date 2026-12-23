@@ -2366,7 +2366,7 @@ function assistedCombatConfirm(){
     hp:Number(sh.currentHp??p.hp??maxHp),maxHp,ac:Number(sh.ac??p.ac??10),conditions:[],notes:''});
  }
  for(let i=0;i<count;i++)next.participants.push({...clone(preset),id:uid(),
-  name:count===1?preset.name:preset.name+' '+(i+1),maxHp:preset.hp,conditions:[],notes:''});
+  name:count===1?preset.name:preset.name+' '+(i+1),maxHp:preset.hp,init:0,conditions:[],notes:'Initiative modifier '+(preset.init>=0?'+':'')+preset.init+' (not rolled). Draft homebrew preset; DM verifies stats.'});
  next.history.unshift({id:uid(),time:new Date().toLocaleString(),round:1,
   text:'DM staged '+count+' '+preset.name+' and '+maxParty.length+' PCs. Initiative not started.'});
  db.combat=next;
