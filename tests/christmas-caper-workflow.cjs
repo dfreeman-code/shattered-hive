@@ -1509,7 +1509,8 @@ async function guardedClick(p,locator){
   await npcPage.evaluate(()=>{
     const d=JSON.parse(localStorage.getItem('shattered-hive-v1'));
     d.pcs=[{id:'npc-test-hero',name:'Fictional Hero',class:'Fighter',species:'Antfolk',status:'Active',level:1}];
-    d.adventureScriptDraft ||= {scenes:{}};
+    d.adventureScriptDraft ||= {adventureId:'vesper-adventure-1',scenes:{}};
+    d.adventureScriptDraft.adventureId='vesper-adventure-1';
     d.adventureScriptDraft.scenes ||= {};
     const id='a1-scene-01';
     d.adventureScriptDraft.scenes[id] ||= {};
