@@ -1342,6 +1342,97 @@ async function guardedClick(p,locator){
   assert.deepEqual(prepErrors2,[]);
   await prepCtx2.close();
 
+
+  // Assisted Combat: explicit staging only, with six synthetic PCs.
+  const acCtx=await browser.newContext({viewport:{width:1280,height:900}});
+  const acPage=await acCtx.newPage(),acErrors=[];
+  acPage.on('pageerror',e=>acErrors.push(e.message));
+  acPage.on('dialog',d=>{void d.accept().catch(()=>{});});
+  await acPage.goto('http://127.0.0.1:8767/index.html');
+  await acPage.evaluate(()=>{
+   const d=JSON.parse(localStorage.getItem('shattered-hive-v1'));
+   d.pcs=Array.from({length:6},(_,i)=>({id:'ac-test-'+i,name:'Synthetic Combat Hero '+i,
+     class:'Fighter',species:'Antfolk',status:'Active',level:1,hp:12+i,maxHp:12+i,ac:14+i}));
+   d.combat={name:'New Encounter',round:1,turn:0,active:false,participants:[],history:[]};
+   localStorage.setItem('shattered-hive-v1',JSON.stringify(d));
+  });
+  await acPage.reload();
+  const acState=()=>acPage.evaluate(()=>JSON.parse(localStorage.getItem('shattered-hive-v1')));
+  await acPage.evaluate(()=>goto('runner'));
+  await acPage.evaluate(()=>adventureRunnerGo(1));
+  const beforeAssist=await acState();
+  await acPage.getByRole('button',{name:'Assisted Combat'}).click();
+  assert.match(await acPage.locator('.ar-combat-assist-dialog').innerText(),/The Crumb-Track Scramble/);
+  assert.match(await acPage.locator('.ar-combat-assist-dialog').innerText(),/Alternatives/);
+  assert.deepEqual(await acState(),beforeAssist,'Preview must never add combatants or change player data');
+  await acPage.getByRole('button',{name:'Stage selected combatants'}).click();
+  assert.equal((await acState()).combat.participants.length,0,'Explicit consent required before staging');
+  await acPage.locator('#ar-combat-confirm').check();
+  await acPage.locator('#ar-combat-enemy-count').selectOption('2');
+  await acPage.locator('#ar-combat-include-party').check();
+  await acPage.getByRole('button',{name:'Stage selected combatants'}).click();
+  const staged=await acState();
+  assert.equal(await acPage.evaluate(()=>page),'combat');
+  assert.equal(staged.combat.active,false,'Staging must not roll initiative or start combat');
+  assert.equal(staged.combat.participants.length,8);
+  assert.equal(staged.combat.participants.filter(c=>c.kind==='Enemy').length,2);
+  assert.equal(staged.combat.participants.filter(c=>c.kind==='PC').length,6);
+  assert.ok(staged.combat.participants.every(c=>c.init===0),'Initiative remains unrolled');
+  for(const key of ['pcs','sheets','maps','christmasSceneMaps','decisions','sessions','quests']){
+    assert.deepEqual(staged[key],beforeAssist[key],'Staging cannot change '+key);
+  }
+  assert.equal(staged.campaign.session,0);
+  assert.equal(staged.sessions.find(x=>x.id==='vesper-session-1').status,'Planned');
+  await acPage.evaluate(()=>goto('runner'));
+  await acPage.evaluate(()=>adventureRunnerGo(6));
+  await acPage.getByRole('button',{name:'Assisted Combat'}).click();
+  assert.match(await acPage.locator('.ar-combat-assist-dialog').innerText(),/Combat already has participants/);
+  assert.equal(await acPage.getByRole('button',{name:'Stage selected combatants'}).isDisabled(),true,
+    'Existing combat cannot be overwritten or mixed');
+  assert.deepEqual((await acState()).combat,staged.combat);
+  await acPage.getByRole('button',{name:'Stay in Adventure Runner'}).click();
+  await acPage.evaluate(()=>{
+    db.combat={name:'New Encounter',round:1,turn:0,active:false,participants:[],history:[]};
+    save();render();
+  });
+  await acPage.getByRole('button',{name:'Assisted Combat'}).click();
+  assert.match(await acPage.locator('.ar-combat-assist-dialog').innerText(),/Hollowroot Guardian/);
+  await acPage.locator('#ar-combat-confirm').check();
+  await acPage.locator('#ar-combat-enemy-count').selectOption('1');
+  await acPage.getByRole('button',{name:'Stage selected combatants'}).click();
+  const guardianStage=await acState();
+  assert.equal(guardianStage.combat.participants.length,1);
+  assert.equal(guardianStage.combat.participants[0].hp,36);
+  assert.equal(guardianStage.combat.active,false);
+  await acPage.evaluate(()=>goto('runner'));
+  await acPage.evaluate(()=>{
+    db.combat={name:'New Encounter',round:1,turn:0,active:false,participants:[],history:[]};
+    save();adventureRunnerGo(0);
+  });
+  await acPage.getByRole('button',{name:'Assisted Combat'}).click();
+  assert.equal(await acPage.getByRole('button',{name:'Stage selected combatants'}).count(),0,
+    'Narrative scene cannot auto-create invented combatants');
+  await acPage.getByRole('button',{name:'Stay in Adventure Runner'}).click();
+  await acPage.evaluate(()=>adventureRunnerGo(1));
+  await acPage.locator('#ar-readAloud').fill('UNSAVED SCENE MUST SURVIVE');
+  await acPage.evaluate(()=>{
+   const orig=Storage.prototype.setItem;
+   window.__restoreCombatStorage=()=>{Storage.prototype.setItem=orig;};
+   Storage.prototype.setItem=function(key,value){
+     if(key==='shattered-hive-v1')throw new Error('Simulated quota error');
+     return orig.call(this,key,value);
+   };
+  });
+  await acPage.getByRole('button',{name:'Assisted Combat'}).click();
+  assert.equal(await acPage.locator('.ar-combat-assist-dialog').count(),0,'Failed draft save blocks combat preview');
+  assert.equal(await acPage.locator('#ar-readAloud').inputValue(),'UNSAVED SCENE MUST SURVIVE');
+  await acPage.evaluate(()=>window.__restoreCombatStorage());
+  await acPage.getByRole('button',{name:'Assisted Combat'}).click();
+  assert.equal(await acPage.locator('.ar-combat-assist-dialog').count(),1);
+  await acPage.getByRole('button',{name:'Stay in Adventure Runner'}).click();
+  assert.deepEqual(acErrors,[],'Assisted Combat has no browser JS errors');
+  await acCtx.close();
+
   const after=await read();
   assert.equal(after.campaign.session,0);
   assert.equal(after.sessions.find(x=>x.id==='vesper-session-1').status,'Planned');
