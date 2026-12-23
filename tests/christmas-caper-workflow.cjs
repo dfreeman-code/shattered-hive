@@ -1449,7 +1449,7 @@ async function guardedClick(p,locator){
       background:'Synthetic',level:1,hp:10+i,maxHp:12+i,ac:13+i,status:'Active',
       notes:'PRIVATE CHARACTER BACKSTORY '+i}));
     d.sheets=Object.fromEntries(d.pcs.map((p,i)=>[p.id,{
-      scores:{DEX:14},currentHp:10+i,maxHp:12+i,ac:13+i,tempHp:i===1?3:0,
+      ...defaultSheet(p),scores:{...defaultSheet(p).scores,DEX:14},currentHp:10+i,maxHp:12+i,ac:13+i,tempHp:i===1?3:0,
       conditions:i===2?'Poisoned':'',inspiration:i===4,
       spellSlots:i===0?{'1':2}:i===3?{'1':1}:{},
       notes:'SECRET SHEET NOTE '+i,features:'PRIVATE CLASS FEATURES '+i
