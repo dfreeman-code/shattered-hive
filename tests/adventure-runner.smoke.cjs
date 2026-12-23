@@ -26,6 +26,9 @@ const scene=(i,extras={})=>({id:'a1-scene-'+String(i+1).padStart(2,'0'),title:ti
    }
    console.log('PASS '+width+'px canonical ten-scene scaffold and zero campaign mutations');
    await p.getByRole('button',{name:/The Giant’s Footprint/}).click();
+   assert.equal(await p.locator('.ar-transition-dialog').count(),1);
+   await p.locator('#ar-transition-decisions').check();
+   await p.getByRole('button',{name:'Confirm next scene'}).click();
    assert.equal(await p.locator('.ar-scene-head h3').innerText(),'The Giant’s Footprint');
    assert.equal((await get()).sessions.find(s=>s.id==='vesper-session-1')?.status,'Planned');
    console.log('PASS scene navigation previews without beginning adventure');
@@ -35,6 +38,9 @@ const scene=(i,extras={})=>({id:'a1-scene-'+String(i+1).padStart(2,'0'),title:ti
    await p.reload({waitUntil:'domcontentloaded'});
    await p.getByRole('button',{name:/Adventure Runner/}).click();
    await p.getByRole('button',{name:/The Giant’s Footprint/}).click();
+   assert.equal(await p.locator('.ar-transition-dialog').count(),1);
+   await p.locator('#ar-transition-decisions').check();
+   await p.getByRole('button',{name:'Confirm next scene'}).click();
    assert.equal(await p.locator('#ar-readAloud').inputValue(),'Approved: tiny snow falls among the roots.');
    console.log('PASS draft saves and survives refresh in original campaign JSON');
    const d=p.waitForEvent('download');

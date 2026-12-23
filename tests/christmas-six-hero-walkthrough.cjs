@@ -16,6 +16,16 @@ async function ready(){
  }
  throw Error('Local walkthrough server unavailable');
 }
+
+async function clickGuarded(p,locator){
+ await locator.click();
+ if(await p.locator('.ar-transition-dialog').count()){
+  await p.locator('#ar-transition-decisions').check();
+  if(await p.locator('#ar-transition-combat').count())await p.locator('#ar-transition-combat').check();
+  await p.getByRole('button',{name:'Confirm next scene'}).click();
+ }
+}
+
 (async()=>{
  const server=spawn('python3',['-m','http.server','8783','--bind','127.0.0.1'],{stdio:'ignore'});
  const checks=[],errors=[],blockedRemote=[];
@@ -70,16 +80,16 @@ async function ready(){
   await check('Six personalized prologue introductions and gathering scene open safely',async()=>{
    await p.evaluate(()=>goto('runner'));
    assert.match(await p.locator('#app').innerText(),/Party:\s*6 character records/);
-   await p.getByRole('button',{name:'Open Hero Introductions'}).click();
+   await clickGuarded(p,p.getByRole('button',{name:'Open Hero Introductions'}));
    assert.equal(await p.locator('.ar-scene').count(),7);
    for(let i=0;i<6;i++){
-    await p.locator('.ar-scene').nth(i).click();
+    await clickGuarded(p,p.locator('.ar-scene').nth(i));
     assert.match(await p.locator('#ar-readAloud').inputValue(),new RegExp('QA Hero '+(i+1)));
     assert.equal(await p.locator('.ar-field textarea').count(),9);
    }
-   await p.locator('.ar-scene').last().click();
+   await clickGuarded(p,p.locator('.ar-scene').last());
    assert.match(await p.locator('#ar-readAloud').inputValue(),/BEAT 1 — HEARTHHOLLOW AT STARFALL EVE|six separate trails converge/i);
-   await p.getByRole('button',{name:'Continue to original Scene 1'}).first().click();
+   await clickGuarded(p,p.getByRole('button',{name:'Continue to original Scene 1'}).first());
    assert.equal(await p.locator('.ar-scene').count(),10);
   });
   await check('All ten scenes expose nine script sections and compact live narration/dialogue/check/choice cues',async()=>{

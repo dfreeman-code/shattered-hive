@@ -9,6 +9,17 @@ async function ready(url){
  }
  throw Error('Local server failed');
 }
+
+async function guardedClick(p,locator){
+ await locator.click();
+ const modal=p.locator('.ar-transition-dialog');
+ if(await modal.count()){
+  await p.locator('#ar-transition-decisions').check();
+  if(await p.locator('#ar-transition-combat').count())await p.locator('#ar-transition-combat').check();
+  await p.getByRole('button',{name:'Confirm next scene'}).click();
+ }
+}
+
 (async()=>{
  const server=spawn('python3',['-m','http.server','8767','--bind','127.0.0.1'],{stdio:'ignore'});
  let browser;
@@ -39,41 +50,41 @@ async function ready(url){
   const sixBefore=(await read()).pcs.map(p=>({...p}));
   await page.getByRole('button',{name:/Adventure Runner/}).click();
   assert.match(await page.locator('#app').innerText(),/Party:\s*6 character records/);
-  await page.getByRole('button',{name:'Open Hero Introductions'}).click();
+  await guardedClick(page,page.getByRole('button',{name:'Open Hero Introductions'}));
   assert.match(await page.locator('#app').innerText(),/Six heroes, six beginnings/);
   assert.equal(await page.locator('.ar-scene').count(),7,'six solo scenes plus gathering');
   assert.match(await page.locator('#app').innerText(),/Test Hero 1/);
   for(let i=0;i<6;i++){
-    await page.locator('.ar-scene').nth(i).click();
+    await guardedClick(page,page.locator('.ar-scene').nth(i));
     const text=await page.locator('#ar-readAloud').inputValue();
     assert.match(text,new RegExp('Test Hero '+(i+1)));
     assert.notEqual(text,'','Each hero must have individualized opening narration');
     assert.equal(await page.locator('.ar-field textarea').count(),9);
   }
-  await page.locator('.ar-scene').first().click();
+  await guardedClick(page,page.locator('.ar-scene').first());
   await page.locator('#ar-readAloud').fill('Custom introduction for Test Hero 1');
-  await page.locator('.ar-scene').nth(1).click();
-  await page.locator('.ar-scene').first().click();
+  await guardedClick(page,page.locator('.ar-scene').nth(1));
+  await guardedClick(page,page.locator('.ar-scene').first());
   assert.equal(await page.locator('#ar-readAloud').inputValue(),'Custom introduction for Test Hero 1');
   await page.getByRole('button',{name:'Tabletop View'}).click();
   assert.match(await page.locator('.ar-reading-text').first().innerText(),/Custom introduction/);
-  await page.locator('.ar-scene').last().click();
+  await guardedClick(page,page.locator('.ar-scene').last());
   assert.match(await page.locator('.ar-reading-text').first().innerText(),/BEAT 1 — HEARTHHOLLOW AT STARFALL EVE|six separate trails converge/i);
-  await page.getByRole('button',{name:'Continue to original Scene 1'}).first().click();
+  await guardedClick(page,page.getByRole('button',{name:'Continue to original Scene 1'}).first());
   assert.equal(await page.locator('.ar-scene').count(),10,'Original 10-scene structure must remain');
   await page.reload();
   await page.getByRole('button',{name:/Adventure Runner/}).click();
-  await page.getByRole('button',{name:'Open Hero Introductions'}).click();
-  await page.locator('.ar-scene').first().click();
+  await guardedClick(page,page.getByRole('button',{name:'Open Hero Introductions'}));
+  await guardedClick(page,page.locator('.ar-scene').first());
   assert.equal(await page.locator('#ar-readAloud').inputValue(),'Custom introduction for Test Hero 1');
   assert.deepEqual((await read()).pcs,sixBefore,'Prologue preparation must not change PCs');
   assert.equal((await read()).sessions.find(x=>x.id==='vesper-session-1').status,'Planned');
   assert.ok((await read()).decisions.every(x=>x.status==='Not decided'));
-  await page.getByRole('button',{name:'Continue to original Scene 1'}).first().click();
+  await guardedClick(page,page.getByRole('button',{name:'Continue to original Scene 1'}).first());
 
-  await page.locator('.ar-scene').nth(3).click();
+  await guardedClick(page,page.locator('.ar-scene').nth(3));
   assert.match(await page.locator('#app').innerText(),/Frozen Berry Crossing/);
-  await page.locator('.ar-scene').nth(6).click();
+  await guardedClick(page,page.locator('.ar-scene').nth(6));
   assert.match(await page.locator('#app').innerText(),/Hollowroot Guardian/);
   await page.getByRole('button',{name:'Open Encounter Library'}).click();
   assert.match(await page.locator('#app').innerText(),/Hungry Snow-Tuft Mites/);
@@ -93,11 +104,11 @@ async function ready(url){
   assert.equal(await page.locator('.ar-scene').count(),10);
   assert.equal(await page.locator('.ar-field textarea').count(),9);
   for(let i=0;i<10;i++){
-   await page.locator('.ar-scene').nth(i).click();
+   await guardedClick(page,page.locator('.ar-scene').nth(i));
    assert.equal(await page.locator('.ar-scene[aria-current="step"]').count(),1);
    assert.equal(await page.locator('.ar-field textarea').count(),9);
   }
-  await page.locator('.ar-scene').first().click();
+  await guardedClick(page,page.locator('.ar-scene').first());
   await page.locator('#ar-readAloud').fill('TEST ONLY: Snow falls on Hearthhollow.');
   await page.locator('#ar-dmNotes').fill('TEST ONLY: This must never count as a played scene.');
   await page.getByRole('button',{name:'Save scene draft'}).click();
@@ -118,7 +129,7 @@ async function ready(url){
   let state=await read();
   assert.equal(Object.keys(state.adventureScriptDraft.scenes).length,10);
   assert.equal(state.adventureScriptDraft.scenes['a1-scene-10'].rewards,'TEST ONLY scene 10 rewards');
-  await page.locator('.ar-scene').last().click();
+  await guardedClick(page,page.locator('.ar-scene').last());
   assert.equal(await page.locator('#ar-rewards').inputValue(),'TEST ONLY scene 10 rewards');
   // Rejected import must leave existing draft unchanged.
   const before=JSON.stringify(state.adventureScriptDraft);
@@ -603,8 +614,8 @@ async function ready(url){
   assert.equal(await prepPage.locator('.hero-ready-card').first().locator('input[type=checkbox]').first().isChecked(),true,
     'Review acknowledgment should survive reload');
   await prepPage.evaluate(()=>goto('runner'));
-  await prepPage.getByRole('button',{name:'Open Hero Introductions'}).click();
-  await prepPage.locator('.ar-scene').last().click();
+  await guardedClick(prepPage,prepPage.getByRole('button',{name:'Open Hero Introductions'}));
+  await guardedClick(prepPage,prepPage.locator('.ar-scene').last());
   const gatherButton=prepPage.getByRole('button',{name:'Prepare personalized gathering draft'});
   assert.equal(await gatherButton.isEnabled(),true);
   await gatherButton.click();
@@ -619,10 +630,10 @@ async function ready(url){
     'Saved gathering must not be overwritten');
   await prepPage.reload();
   await prepPage.evaluate(()=>goto('runner'));
-  await prepPage.getByRole('button',{name:'Open Hero Introductions'}).click();
-  await prepPage.locator('.ar-scene').last().click();
+  await guardedClick(prepPage,prepPage.getByRole('button',{name:'Open Hero Introductions'}));
+  await guardedClick(prepPage,prepPage.locator('.ar-scene').last());
   assert.match(await prepPage.locator('#ar-readAloud').inputValue(),/BEAT 2 — SIX ENTRANCES|six small figures/);
-  await prepPage.getByRole('button',{name:'Continue to original Scene 1'}).first().click();
+  await guardedClick(prepPage,prepPage.getByRole('button',{name:'Continue to original Scene 1'}).first());
   assert.equal(await prepPage.locator('.ar-scene').count(),10);
   prepAfter=await prepState();
   assert.equal(prepAfter.sessions.find(x=>x.id==='vesper-session-1').status,'Planned');
@@ -654,8 +665,8 @@ async function ready(url){
   const gatheringState=()=>gatheringPage.evaluate(()=>JSON.parse(localStorage.getItem('shattered-hive-v1')));
   const gatheringBefore=await gatheringState();
   await gatheringPage.evaluate(()=>goto('runner'));
-  await gatheringPage.getByRole('button',{name:'Open Hero Introductions'}).click();
-  await gatheringPage.locator('.ar-scene').last().click();
+  await guardedClick(gatheringPage,gatheringPage.getByRole('button',{name:'Open Hero Introductions'}));
+  await guardedClick(gatheringPage,gatheringPage.locator('.ar-scene').last());
   const gathered=await gatheringPage.locator('#ar-readAloud').inputValue();
   assert.match(gathered,/BEAT 1 — HEARTHHOLLOW AT STARFALL EVE/);
   assert.match(gathered,/BEAT 2 — SIX ENTRANCES/);
@@ -700,14 +711,14 @@ async function ready(url){
   assert.equal(gatheringSaved.campaign.session,gatheringBefore.campaign.session);
   await gatheringPage.reload();
   await gatheringPage.evaluate(()=>goto('runner'));
-  await gatheringPage.getByRole('button',{name:'Open Hero Introductions'}).click();
-  await gatheringPage.locator('.ar-scene').last().click();
+  await guardedClick(gatheringPage,gatheringPage.getByRole('button',{name:'Open Hero Introductions'}));
+  await guardedClick(gatheringPage,gatheringPage.locator('.ar-scene').last());
   assert.match(await gatheringPage.locator('#ar-readAloud').inputValue(),/BEAT 4 — OPEN INVITATION/);
   const comparison=gatheringPage.locator('.ar-final-script-preview');
   assert.equal(await comparison.count(),1,'Saved gathering has read-only final comparison');
   await comparison.locator('summary').click();
   assert.match(await comparison.innerText(),/BEAT 3 — MAYOR MARIBEL WELCOMES YOU/);
-  await gatheringPage.getByRole('button',{name:'Continue to original Scene 1'}).first().click();
+  await guardedClick(gatheringPage,gatheringPage.getByRole('button',{name:'Continue to original Scene 1'}).first());
   assert.equal(await gatheringPage.locator('.ar-scene').count(),10);
   const gatheringAfter=await gatheringState();
   assert.deepEqual(gatheringAfter.pcs,gatheringBefore.pcs);
@@ -734,12 +745,12 @@ async function ready(url){
   await solosPage.reload();
   const soloBefore=await solosPage.evaluate(()=>JSON.parse(localStorage.getItem('shattered-hive-v1')));
   await solosPage.evaluate(()=>goto('runner'));
-  await solosPage.getByRole('button',{name:'Open Hero Introductions'}).click();
+  await guardedClick(solosPage,solosPage.getByRole('button',{name:'Open Hero Introductions'}));
   assert.equal(await solosPage.locator('.ar-scene').count(),7);
   const names=['The Forbidden Thread','The Caramel Trail','The Patron’s Favorite','The Sixfold Silver Thread','The Guardian and the Dry Grass','The Crossing of Little Giants'];
   const clues=['six tiny lights','caramel popcorn','scimitar-shaped shadow','silver thread','lantern-bug','seed-courier'];
   for(let i=0;i<6;i++){
-    await solosPage.locator('.ar-scene').nth(i).click();
+    await guardedClick(solosPage,solosPage.locator('.ar-scene').nth(i));
     const aloud=await solosPage.locator('#ar-readAloud').inputValue();
     const checks=await solosPage.locator('#ar-checks').inputValue();
     const notes=await solosPage.locator('#ar-dmNotes').inputValue();
@@ -858,15 +869,15 @@ async function ready(url){
   const p3read=()=>p3dm.evaluate(()=>JSON.parse(localStorage.getItem('shattered-hive-v1')));
   const p3initial=await p3read();
   await p3dm.evaluate(()=>goto('runner'));
-  await p3dm.getByRole('button',{name:'Open Hero Introductions'}).click();
+  await guardedClick(p3dm,p3dm.getByRole('button',{name:'Open Hero Introductions'}));
   assert.equal(await p3dm.locator('.ar-scene').count(),7);
   for(let i=0;i<6;i++){
-   await p3dm.locator('.ar-scene').nth(i).click();
+   await guardedClick(p3dm,p3dm.locator('.ar-scene').nth(i));
    assert.match(await p3dm.locator('#ar-readAloud').inputValue(),/Synthetic scene for/);
   }
-  await p3dm.locator('.ar-scene').last().click();
+  await guardedClick(p3dm,p3dm.locator('.ar-scene').last());
   assert.match(await p3dm.locator('#ar-readAloud').inputValue(),/BEAT 4 — OPEN INVITATION/);
-  await p3dm.getByRole('button',{name:'Continue to original Scene 1'}).first().click();
+  await guardedClick(p3dm,p3dm.getByRole('button',{name:'Continue to original Scene 1'}).first());
   await p3dm.evaluate(()=>{
    const ms=mapState();
    [mapTopDownChristmasTreeAddPure,mapTopDownGiftPileMazeAddPure,mapTopDownTinselBellAddPure,mapTopDownFrozenBerryAddPure,mapTopDownThreeGlassDoorsAddPure,mapTopDownStarlightRootShrineAddPure,mapChristmasCaperOverviewAddPure].forEach(add=>add(ms));
@@ -996,10 +1007,10 @@ async function ready(url){
   const cinState=()=>cinPage.evaluate(()=>JSON.parse(localStorage.getItem('shattered-hive-v1')));
   const cinBefore=await cinState();
   await cinPage.evaluate(()=>goto('runner'));
-  await cinPage.getByRole('button',{name:'Open Hero Introductions'}).click();
+  await guardedClick(cinPage,cinPage.getByRole('button',{name:'Open Hero Introductions'}));
   assert.equal(await cinPage.locator('.ar-scene').count(),7);
   for(let i=0;i<7;i++){
-    await cinPage.locator('.ar-scene').nth(i).click();
+    await guardedClick(cinPage,cinPage.locator('.ar-scene').nth(i));
     const panel=cinPage.locator('.ar-cinematic-script');
     assert.equal(await panel.count(),1,'All prologues offer a cinematic reference');
     await panel.locator('summary').click();
@@ -1020,7 +1031,7 @@ async function ready(url){
     if(i===0)assert.equal(await cinPage.locator('#ar-readAloud').inputValue(),'EXACT PRIVATE SOLO TEXT');
     if(i===6)assert.equal(await cinPage.locator('#ar-readAloud').inputValue(),'EXACT PRIVATE GATHERING TEXT');
   }
-  await cinPage.getByRole('button',{name:'Continue to original Scene 1'}).first().click();
+  await guardedClick(cinPage,cinPage.getByRole('button',{name:'Continue to original Scene 1'}).first());
   for(let i=0;i<10;i++){
     await cinPage.evaluate(i=>adventureRunnerGo(i),i);
     const panel=cinPage.locator('.ar-cinematic-script');
@@ -1183,6 +1194,84 @@ async function ready(url){
   assert.equal(ribbon.hp,8);assert.equal(ribbon.ac,12);assert.equal(ribbon.init,1);
   assert.deepEqual(encounterErrors,[],'No encounter scene or combat JS errors');
   await encounterCtx.close();
+
+
+  // Guarded transitions: fully synthetic data, isolated browser profile.
+  const gctx=await browser.newContext({viewport:{width:1360,height:900}});
+  const gp=await gctx.newPage(),guardErrors=[];
+  gp.on('pageerror',e=>guardErrors.push(e.message));
+  gp.on('dialog',d=>{void d.accept().catch(()=>{});});
+  await gp.goto('http://127.0.0.1:8767/index.html');
+  await gp.evaluate(()=>{
+    const d=JSON.parse(localStorage.getItem('shattered-hive-v1'));
+    d.pcs=Array.from({length:6},(_,i)=>({id:'nav-fake-'+i,name:'Guard Test Hero '+i,species:'Antfolk',class:'Fighter',status:'Active',level:1}));
+    d.christmasSceneMaps={'a1-scene-02':'deliberately-missing-manual-map'};
+    d.combat={name:'Ongoing synthetic combat',round:3,turn:0,active:true,
+      participants:[{id:'synthetic-mite',name:'Test Mite',kind:'Enemy',init:12,hp:4,maxHp:6,ac:12,conditions:['Poisoned']}],history:[]};
+    localStorage.setItem('shattered-hive-v1',JSON.stringify(d));
+  });
+  await gp.reload();
+  await gp.evaluate(()=>goto('runner'));
+  const gs=()=>gp.evaluate(()=>JSON.parse(localStorage.getItem('shattered-hive-v1')));
+  const beforeGuard=await gs();
+  await gp.locator('#ar-readAloud').fill('Synthetic unsaved read-aloud that must be preserved.');
+  await gp.getByRole('button',{name:'Next scene'}).click();
+  assert.equal(await gp.locator('.ar-transition-dialog').count(),1,'Next scene requires confirmation');
+  assert.match(await gp.locator('.ar-transition-dialog').innerText(),/Assigned map missing: deliberately-missing-manual-map/);
+  assert.match(await gp.locator('.ar-transition-dialog').innerText(),/Combat is still active/);
+  assert.match((await gs()).adventureScriptDraft.scenes['a1-scene-01'].readAloud,/Synthetic unsaved/);
+  await gp.getByRole('button',{name:'Confirm next scene'}).click();
+  assert.equal(await gp.locator('.ar-transition-dialog').count(),1,'Cannot advance without decision acknowledgment');
+  await gp.locator('#ar-transition-decisions').check();
+  await gp.getByRole('button',{name:'Confirm next scene'}).click();
+  assert.equal(await gp.locator('.ar-transition-dialog').count(),1,'Cannot advance active combat without acknowledgment');
+  await gp.locator('#ar-transition-combat').check();
+  await gp.getByRole('button',{name:'Stay on current scene'}).click();
+  assert.equal(await gp.locator('.ar-transition-dialog').count(),0,'Cancel stays in scene');
+  assert.match(await gp.locator('.ar-scene[aria-current="step"]').innerText(),/Welcome to Hearthhollow/);
+  await guardedClick(gp,gp.getByRole('button',{name:'Next scene'}));
+  assert.match(await gp.locator('.ar-scene[aria-current="step"]').innerText(),/The Christmas Caper/);
+  const afterGuard=await gs();
+  for(const key of ['combat','christmasSceneMaps','pcs','decisions','sessions','quests','maps']){
+    assert.deepEqual(afterGuard[key],beforeGuard[key],'Guarded navigation preserves '+key);
+  }
+  assert.equal(afterGuard.campaign.session,0);
+  await guardedClick(gp,gp.getByRole('button',{name:'Previous scene'}));
+  assert.match(await gp.locator('.ar-scene[aria-current="step"]').innerText(),/Welcome to Hearthhollow/);
+  await gp.evaluate(()=>adventureRunnerGo(9));
+  await gp.evaluate(()=>adventureGuardRequest('scene',10));
+  assert.equal(await gp.locator('.ar-transition-dialog').count(),0,'No nonexistent Scene 11');
+  await gp.evaluate(()=>adventureRunnerGo(0));
+  await gp.locator('#ar-readAloud').fill('BLOCKED CHANGE MUST STAY VISIBLE');
+  await gp.evaluate(()=>{
+    const orig=Storage.prototype.setItem;
+    window.__restoreGuardStorage=()=>{Storage.prototype.setItem=orig};
+    Storage.prototype.setItem=function(key,value){
+      if(key==='shattered-hive-v1')throw new Error('QuotaExceededError test');
+      return orig.call(this,key,value);
+    };
+  });
+  await gp.getByRole('button',{name:'Next scene'}).click();
+  assert.equal(await gp.locator('.ar-transition-dialog').count(),0,'Failed local save prevents navigation');
+  assert.equal(await gp.locator('#ar-readAloud').inputValue(),'BLOCKED CHANGE MUST STAY VISIBLE');
+  assert.match(await gp.locator('.ar-scene[aria-current="step"]').innerText(),/Welcome to Hearthhollow/);
+  await gp.evaluate(()=>window.__restoreGuardStorage());
+  await guardedClick(gp,gp.getByRole('button',{name:'Next scene'}));
+  assert.match(await gp.locator('.ar-scene[aria-current="step"]').innerText(),/The Christmas Caper/);
+  const afterRetry=await gs();
+  assert.equal(afterRetry.adventureScriptDraft.scenes['a1-scene-01'].readAloud,'BLOCKED CHANGE MUST STAY VISIBLE');
+  assert.deepEqual(afterRetry.combat,beforeGuard.combat);
+  assert.deepEqual(afterRetry.christmasSceneMaps,beforeGuard.christmasSceneMaps);
+  assert.deepEqual(afterRetry.decisions,beforeGuard.decisions);
+  await guardedClick(gp,gp.getByRole('button',{name:'Open Hero Introductions'}));
+  assert.equal(await gp.locator('.ar-scene').count(),7);
+  await guardedClick(gp,gp.getByRole('button',{name:'Next introduction'}));
+  await guardedClick(gp,gp.locator('.ar-scene').last());
+  await guardedClick(gp,gp.getByRole('button',{name:'Continue to original Scene 1'}).first());
+  assert.equal(await gp.locator('.ar-scene').count(),10);
+  assert.deepEqual((await gs()).decisions,beforeGuard.decisions);
+  assert.deepEqual(guardErrors,[],'No guarded-navigation JS errors');
+  await gctx.close();
 
   const after=await read();
   assert.equal(after.campaign.session,0);
