@@ -11,6 +11,16 @@ async function navigateSidebar(page,label){
  await page.locator('#nav button.nav-route[data-route="'+key+'"]').click();
 }
 
+
+async function clickSceneWithReview(page,locator){
+ await locator.click();
+ if(await page.locator('.ar-transition-dialog').count()){
+  await page.locator('#ar-transition-decisions').check();
+  if(await page.locator('#ar-transition-combat').count())await page.locator('#ar-transition-combat').check();
+  await page.getByRole('button',{name:'Confirm next scene'}).click();
+ }
+}
+
 const {spawn}=require('node:child_process');
 const http=require('node:http');
 async function ready(url){
@@ -35,24 +45,24 @@ async function ready(url){
   await page.getByRole('button',{name:/Adventure Runner/}).click();
   assert.equal(await page.locator('.ar-scene').count(),10,'10 scenes available');
   for(let scene=0;scene<10;scene++){
-   await page.locator('.ar-scene').nth(scene).click();
+   await clickSceneWithReview(page,page.locator('.ar-scene').nth(scene));
    assert.equal(await page.locator('.ar-scene[aria-current="step"]').count(),1);
    assert.equal(await page.locator('.ar-field textarea').count(),9,'Each scene has 9 preparation sections');
    const readable=await page.locator('.ar-scene-head').isVisible();
    assert.ok(readable,'Scene title is shown');
   }
   // Audit whether unsaved scene drafts are protected before navigating away.
-  await page.locator('.ar-scene').first().click();
+  await clickSceneWithReview(page,page.locator('.ar-scene').first());
   await page.locator('#ar-readAloud').fill('UNSAVED TEST DRAFT - DO NOT STORE');
-  await page.locator('.ar-scene').nth(1).click();
-  await page.locator('.ar-scene').first().click();
+  await clickSceneWithReview(page,page.locator('.ar-scene').nth(1));
+  await clickSceneWithReview(page,page.locator('.ar-scene').first());
   assert.equal(await page.locator('#ar-readAloud').inputValue(),'UNSAVED TEST DRAFT - DO NOT STORE','Unsaved text must be automatically preserved when changing scenes');
   assert.equal((await page.evaluate(()=>JSON.parse(localStorage.getItem('shattered-hive-v1')))).adventureScriptDraft.scenes['a1-scene-01'].readAloud,'UNSAVED TEST DRAFT - DO NOT STORE');
   // Saved text must persist through navigation and reload.
   await page.locator('#ar-readAloud').fill('SAVED TEST DRAFT');
   await page.getByRole('button',{name:'Save scene draft'}).click();
-  await page.locator('.ar-scene').nth(1).click();
-  await page.locator('.ar-scene').first().click();
+  await clickSceneWithReview(page,page.locator('.ar-scene').nth(1));
+  await clickSceneWithReview(page,page.locator('.ar-scene').first());
   assert.equal(await page.locator('#ar-readAloud').inputValue(),'SAVED TEST DRAFT');
   await page.reload();
   await page.getByRole('button',{name:/Adventure Runner/}).click();
@@ -71,10 +81,10 @@ async function ready(url){
   await page.getByRole('button',{name:'All sections'}).click();
   assert.equal(await page.locator('.ar-reading-section').count(),9);
   await page.getByRole('button',{name:'Tabletop View'}).click();
-  await page.locator('.ar-scene').nth(1).click();
+  await clickSceneWithReview(page,page.locator('.ar-scene').nth(1));
   assert.equal(await page.locator('.ar-field textarea').count(),0,'Reader mode persists when switching scenes');
   await page.getByRole('button',{name:'Draft Editor'}).click();
-  await page.locator('.ar-scene').first().click();
+  await clickSceneWithReview(page,page.locator('.ar-scene').first());
   assert.equal(await page.locator('#ar-readAloud').inputValue(),'A winter star shines over Hearthhollow. <safe & literal>');
   assert.equal(await page.locator('#ar-npcDialogue').inputValue(),'Mayor: Save the star!');
   const readerState=await page.evaluate(()=>JSON.parse(localStorage.getItem('shattered-hive-v1')));
