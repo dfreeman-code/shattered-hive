@@ -1433,6 +1433,72 @@ async function guardedClick(p,locator){
   assert.deepEqual(acErrors,[],'Assisted Combat has no browser JS errors');
   await acCtx.close();
 
+
+  // Phase 4 DM party dashboard: single live-sheet source; no synthetic data leaves browser.
+  const partyCtx=await browser.newContext({viewport:{width:1360,height:900}});
+  const partyP=await partyCtx.newPage(),partyErrors=[];
+  partyP.on('pageerror',e=>partyErrors.push(e.message));
+  partyP.on('dialog',d=>{void d.accept().catch(()=>{});});
+  await partyP.goto('http://127.0.0.1:8767/index.html');
+  await partyP.evaluate(()=>{
+    const d=JSON.parse(localStorage.getItem('shattered-hive-v1'));
+    const names=['Vismund Cygnus','David','Snoop Bugg','Dr. Newton Sparknic','Mister Potts','Jawshua Red Hawk'];
+    const classes=['Wizard','Rogue','Warlock','Ranger','Paladin','Fighter'];
+    const species=['Spiderkin','Mantisborn','Spiderkin','Firefly Folk','Beetlekin','Antfolk'];
+    d.pcs=names.map((name,i)=>({id:'party-dashboard-'+i,name,class:classes[i],species:species[i],
+      background:'Synthetic',level:1,hp:10+i,maxHp:12+i,ac:13+i,status:'Active',
+      notes:'PRIVATE CHARACTER BACKSTORY '+i}));
+    d.sheets=Object.fromEntries(d.pcs.map((p,i)=>[p.id,{
+      ...defaultSheet(p),scores:{...defaultSheet(p).scores,DEX:14},currentHp:10+i,maxHp:12+i,ac:13+i,tempHp:i===1?3:0,
+      conditions:i===2?'Poisoned':'',inspiration:i===4,
+      spellSlots:i===0?{'1':2}:i===3?{'1':1}:{},
+      notes:'SECRET SHEET NOTE '+i,features:'PRIVATE CLASS FEATURES '+i
+    }]));
+    d.combat={name:'Synthetic encounter',round:1,turn:0,active:true,
+      participants:[{id:'combat-david',pcId:'party-dashboard-1',name:'David',kind:'PC',
+        hp:4,maxHp:13,init:17,ac:14,conditions:['Prone']}],history:[]};
+    localStorage.setItem('shattered-hive-v1',JSON.stringify(d));
+  });
+  await partyP.reload();
+  await partyP.evaluate(()=>goto('runner'));
+  const partyState=()=>partyP.evaluate(()=>JSON.parse(localStorage.getItem('shattered-hive-v1')));
+  const partyBefore=await partyState();
+  const panel=partyP.locator('.ar-party-dashboard');
+  assert.equal(await panel.count(),1,'Party dashboard is integrated into the Adventure Runner');
+  await panel.locator('summary').click();
+  assert.equal(await panel.locator('.ar-party-tile').count(),6,'Exactly six canonical heroes are shown');
+  assert.match(await panel.innerText(),/Vismund Cygnus/);
+  assert.match(await panel.innerText(),/Jawshua Red Hawk/);
+  assert.match(await panel.innerText(),/L1: 2 left/);
+  assert.match(await panel.innerText(),/No slots recorded/);
+  assert.match(await panel.innerText(),/Poisoned/);
+  assert.match(await panel.innerText(),/Heroic Inspiration/);
+  assert.match(await panel.innerText(),/different from sheet; not auto-synced/);
+  assert.doesNotMatch(await panel.innerText(),/PRIVATE CHARACTER BACKSTORY|SECRET SHEET NOTE|PRIVATE CLASS FEATURES/);
+  assert.deepEqual(await partyState(),partyBefore,'Opening the dashboard does not alter any campaign state');
+  await partyP.evaluate(()=>{db.sheets['party-dashboard-0'].currentHp=6;save();render();});
+  await partyP.locator('.ar-party-dashboard summary').click();
+  assert.match(await partyP.locator('.ar-party-dashboard').innerText(),/HP 6 \/ 12/,
+    'Dashboard reads updated sheet HP rather than an independent copy');
+  await partyP.getByRole('button',{name:'Open Hero Introductions'}).click();
+  await partyP.locator('#ar-transition-decisions').check();
+  await partyP.locator('#ar-transition-combat').check();
+  await partyP.getByRole('button',{name:'Confirm next scene'}).click();
+  assert.equal(await partyP.locator('.ar-party-dashboard').count(),1,'Party dashboard is also available in prologues');
+  await partyP.locator('.ar-party-dashboard summary').click();
+  await partyP.locator('.ar-party-tile').nth(0).getByRole('button',{name:'View character sheet'}).click();
+  assert.equal(await partyP.evaluate(()=>page),'sheet');
+  assert.equal(await partyP.evaluate(()=>currentSheetPC()?.id),'party-dashboard-0',
+    'Sheet shortcut selects the requested PC');
+  const partyAfter=await partyState();
+  assert.deepEqual(partyAfter.pcs,partyBefore.pcs);
+  assert.deepEqual(partyAfter.combat,partyBefore.combat);
+  assert.deepEqual(partyAfter.decisions,partyBefore.decisions);
+  assert.deepEqual(partyAfter.maps,partyBefore.maps);
+  assert.equal(partyAfter.campaign.session,0);
+  assert.deepEqual(partyErrors,[],'No dashboard JavaScript errors');
+  await partyCtx.close();
+
   const after=await read();
   assert.equal(after.campaign.session,0);
   assert.equal(after.sessions.find(x=>x.id==='vesper-session-1').status,'Planned');
