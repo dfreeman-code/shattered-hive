@@ -1563,6 +1563,106 @@ async function guardedClick(p,locator){
   assert.deepEqual(npcErrors,[],'No NPC dialogue panel JavaScript errors');
   await npcCtx.close();
 
+
+  // Phase 6: explicitly recorded play events, preview, approval and safe recovery.
+  const journalCtx=await browser.newContext({viewport:{width:1360,height:900}});
+  const journalPage=await journalCtx.newPage(),journalErrors=[];
+  journalPage.on('pageerror',e=>journalErrors.push(e.message));
+  journalPage.on('dialog',d=>{void d.accept().catch(()=>{});});
+  await journalPage.goto('http://127.0.0.1:8767/index.html');
+  await journalPage.evaluate(()=>{
+    const d=JSON.parse(localStorage.getItem('shattered-hive-v1'));
+    d.pcs=Array.from({length:6},(_,i)=>({id:'journal-fake-'+i,name:'Synthetic Hero '+i,
+      species:'Antfolk',class:'Fighter',level:1,status:'Active'}));
+    d.sessionCommandSessionId='vesper-session-1';
+    localStorage.setItem('shattered-hive-v1',JSON.stringify(d));
+  });
+  await journalPage.reload();
+  const journalRead=()=>journalPage.evaluate(()=>JSON.parse(localStorage.getItem('shattered-hive-v1')));
+  const journalInitial=await journalRead();
+  await journalPage.evaluate(()=>goto('runner'));
+  const journalPanel=journalPage.locator('.dm-journal');
+  assert.equal(await journalPanel.count(),1,'Journal is available in Adventure Runner');
+  await journalPanel.locator('summary').first().click();
+  assert.match(await journalPanel.innerText(),/No played events recorded yet/);
+  assert.equal(await journalPanel.getByRole('button',{name:'Preview Recap'}).isDisabled(),true,
+    'Planned story alone never produces a playable recap');
+  assert.deepEqual(await journalRead(),journalInitial,'Opening a journal never changes campaign state');
+  await journalPanel.locator('#dm-journal-kind').selectOption('choice');
+  await journalPanel.locator('#dm-journal-text').fill('The party decided to help a lost bug. <img src=x onerror=alert(1)>');
+  await journalPanel.getByRole('button',{name:'Record Event'}).click();
+  let journalState=await journalRead();
+  assert.equal(journalState.sessionJournal.sessions['vesper-session-1'].entries.length,1);
+  assert.equal(journalState.sessionJournal.sessions['vesper-session-1'].entries[0].kind,'choice');
+  assert.equal(journalState.sessionJournal.sessions['vesper-session-1'].entries[0].scene,'Welcome to Hearthhollow');
+  assert.equal(await journalPage.locator('.dm-journal img').count(),0,'Recorded notes must be escaped');
+  assert.deepEqual(journalState.decisions,journalInitial.decisions,'Journal must not invent Player Decisions');
+  assert.deepEqual(journalState.sessions,journalInitial.sessions,'Journal must not mark a session played');
+  assert.deepEqual(journalState.pcs,journalInitial.pcs,'Journal must not modify character sheets');
+  await journalPage.locator('.dm-journal summary').first().click();
+  await journalPage.locator('.dm-journal').getByRole('button',{name:'Preview Recap'}).click();
+  assert.match(await journalPage.locator('.dm-journal-recap pre').innerText(),/The party decided to help a lost bug/);
+  assert.doesNotMatch(await journalPage.locator('.dm-journal-recap pre').innerText(),/King Vesper|Maestro Moldric/,
+    'Unplayed scripted secrets must not be inserted in a recap');
+  assert.equal((await journalRead()).sessionJournal.sessions['vesper-session-1'].approved,null);
+  await journalPage.getByRole('button',{name:'Approve Recap'}).click();
+  assert.equal((await journalRead()).sessionJournal.sessions['vesper-session-1'].approved,null,
+    'Approval requires the DM review checkbox');
+  await journalPage.locator('#dm-journal-approve').check();
+  await journalPage.getByRole('button',{name:'Approve Recap'}).click();
+  const approved=(await journalRead()).sessionJournal.sessions['vesper-session-1'].approved;
+  assert.match(approved.text,/Previously on The Shattered Hive/);
+  assert.equal(approved.revision,1);
+  await journalPage.reload();
+  await journalPage.evaluate(()=>goto('runner'));
+  await journalPage.locator('.dm-journal summary').first().click();
+  assert.match(await journalPage.locator('.dm-journal-approved summary').innerText(),/Previously approved recap/);
+  await journalPage.locator('#dm-journal-kind').selectOption('followup');
+  await journalPage.locator('#dm-journal-text').fill('The heroes still need to locate the missing lantern.');
+  await journalPage.getByRole('button',{name:'Record Event'}).click();
+  await journalPage.locator('.dm-journal summary').first().click();
+  assert.match(await journalPage.locator('.dm-journal-approved summary').innerText(),/outdated/);
+  const twoEntries=await journalRead();
+  assert.equal(twoEntries.sessionJournal.sessions['vesper-session-1'].entries.length,2);
+  assert.deepEqual(twoEntries.sessionJournal.sessions['vesper-session-1'].approved,approved,
+    'Adding a new event must not silently replace an approved recap');
+  await journalPage.evaluate(()=>christmasIntroGo('gathering'));
+  assert.equal(await journalPage.locator('.dm-journal').count(),1,'Journal also appears in gathering');
+  await journalPage.locator('.dm-journal summary').first().click();
+  await journalPage.locator('#dm-journal-kind').selectOption('npc');
+  await journalPage.locator('#dm-journal-text').fill('The group spoke with the mayor.');
+  await journalPage.getByRole('button',{name:'Record Event'}).click();
+  const gathering=(await journalRead()).sessionJournal.sessions['vesper-session-1'].entries.at(-1);
+  assert.equal(gathering.scene,'The Six Heroes Gather');
+  await journalPage.locator('.dm-journal summary').first().click();
+  // Simulate storage failure, ensuring failed entries never replace saved journal data.
+  const beforeQuota=await journalRead();
+  await journalPage.locator('#dm-journal-kind').selectOption('clue');
+  await journalPage.locator('#dm-journal-text').fill('DO NOT SAVE THIS CLUE');
+  await journalPage.evaluate(()=>{
+    const prior=Storage.prototype.setItem;
+    window.__undoJournalQuota=()=>{Storage.prototype.setItem=prior;};
+    Storage.prototype.setItem=function(k,v){if(k==='shattered-hive-v1')throw Error('Simulated quota');return prior.call(this,k,v);};
+  });
+  await journalPage.getByRole('button',{name:'Record Event'}).click();
+  assert.equal(await journalPage.locator('#dm-journal-text').inputValue(),'DO NOT SAVE THIS CLUE');
+  assert.deepEqual(await journalRead(),beforeQuota,'Storage failure must not modify persisted journal');
+  await journalPage.evaluate(()=>window.__undoJournalQuota());
+  await journalPage.getByRole('button',{name:'Record Event'}).click();
+  assert.equal((await journalRead()).sessionJournal.sessions['vesper-session-1'].entries.at(-1).text,'DO NOT SAVE THIS CLUE');
+  const beforeDeletion=await journalRead();
+  await journalPage.locator('.dm-journal summary').first().click();
+  await journalPage.locator('.dm-journal-entry').first().getByRole('button',{name:'Delete recorded event'}).click();
+  const afterDeletion=await journalRead();
+  assert.equal(afterDeletion.sessionJournal.sessions['vesper-session-1'].entries.length,3);
+  assert.deepEqual(afterDeletion.decisions,beforeDeletion.decisions);
+  assert.deepEqual(afterDeletion.sessions,beforeDeletion.sessions);
+  assert.deepEqual(afterDeletion.maps,beforeDeletion.maps);
+  assert.deepEqual(afterDeletion.combat,beforeDeletion.combat);
+  assert.equal(afterDeletion.campaign.session,0);
+  assert.deepEqual(journalErrors,[],'No session-journal JS errors');
+  await journalCtx.close();
+
   const after=await read();
   assert.equal(after.campaign.session,0);
   assert.equal(after.sessions.find(x=>x.id==='vesper-session-1').status,'Planned');
