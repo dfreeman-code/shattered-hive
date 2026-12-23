@@ -1663,6 +1663,148 @@ async function guardedClick(p,locator){
   assert.deepEqual(journalErrors,[],'No session-journal JS errors');
   await journalCtx.close();
 
+
+  // FINAL DM COCKPIT ACCEPTANCE: a single synthetic six-hero playthrough connecting
+  // guarded scenes, preparation, combat, party, NPC reference, journal and HDMI TV.
+  // No Supabase requests, no real credentials or live campaign writes.
+  const qaContext=await browser.newContext({viewport:{width:1920,height:1080}});
+  const qaPage=await qaContext.newPage(),qaErrors=[],qaBlockedRemote=[];
+  qaPage.on('pageerror',error=>qaErrors.push(error.message));
+  qaPage.on('dialog',dialog=>{void dialog.accept().catch(()=>{});});
+  await qaContext.route(/https?:\/\/[^/]+\.supabase\.co\//,route=>{
+    qaBlockedRemote.push(route.request().url());
+    return route.abort();
+  });
+  await qaPage.goto('http://127.0.0.1:8767/index.html');
+  await qaPage.evaluate(()=>{
+    const d=JSON.parse(localStorage.getItem('shattered-hive-v1'));
+    const names=['Vismund Cygnus','David','Snoop Bugg','Dr. Newton Sparknic','Mister Potts','Jawshua Red Hawk'];
+    const classes=['Wizard','Rogue','Warlock','Ranger','Paladin','Fighter'];
+    const kinds=['Spiderkin','Mantisborn','Spiderkin','Firefly Folk','Beetlekin','Antfolk'];
+    d.pcs=names.map((name,i)=>({id:'acceptance-hero-'+i,name,class:classes[i],
+      species:kinds[i],level:1,status:'Active',hp:12+i,maxHp:12+i,ac:13+i,
+      notes:'ACCEPTANCE PRIVATE PC NOTE '+i}));
+    d.sheets=Object.fromEntries(d.pcs.map((p,i)=>[p.id,{...defaultSheet(p),
+      currentHp:p.hp,maxHp:p.maxHp,ac:p.ac,spellSlots:i===0?{'1':2}:{},
+      notes:'ACCEPTANCE PRIVATE SHEET NOTE '+i}]));
+    d.combat={name:'New Encounter',round:1,turn:0,active:false,participants:[],history:[]};
+    d.sessionCommandSessionId='vesper-session-1';
+    localStorage.setItem('shattered-hive-v1',JSON.stringify(d));
+  });
+  await qaPage.reload();
+  const qaRead=()=>qaPage.evaluate(()=>JSON.parse(localStorage.getItem('shattered-hive-v1')));
+  await qaPage.evaluate(()=>goto('runner'));
+  const qaBaseline=await qaRead();
+  assert.equal(qaBaseline.pcs.length,6);
+  assert.equal(qaBaseline.campaign.session,0);
+  assert.equal(qaBaseline.sessions.find(x=>x.id==='vesper-session-1').status,'Planned');
+
+  // Guided navigation: six solo introductions -> gathering -> first scene.
+  await guardedClick(qaPage,qaPage.getByRole('button',{name:'Open Hero Introductions'}));
+  assert.equal(await qaPage.locator('.ar-scene').count(),7);
+  for(let i=0;i<7;i++){
+    if(i>0)await guardedClick(qaPage,qaPage.locator('.ar-scene').nth(i));
+    assert.equal(await qaPage.locator('.ar-party-dashboard').count(),1);
+    assert.equal(await qaPage.locator('.ar-npc-dialogue').count(),1);
+    assert.equal(await qaPage.locator('.dm-journal').count(),1);
+    assert.ok((await qaPage.locator('#ar-readAloud').inputValue()).length>40,
+      'Each of the 7 introduction/gathering scenes has usable narration');
+  }
+  await guardedClick(qaPage,qaPage.getByRole('button',{name:'Continue to original Scene 1'}).first());
+  assert.equal(await qaPage.locator('.ar-scene').count(),10);
+
+  // All ten scenes, with each DM Cockpit feature available on the same screen.
+  let stagedCombatSnapshot=null;
+  for(let i=0;i<10;i++){
+    if(i>0)await guardedClick(qaPage,qaPage.locator('.ar-scene').nth(i));
+    assert.equal(await qaPage.locator('.ar-party-dashboard').count(),1);
+    assert.equal(await qaPage.locator('.ar-npc-dialogue').count(),1);
+    assert.equal(await qaPage.locator('.dm-journal').count(),1);
+    assert.ok((await qaPage.locator('#ar-readAloud').inputValue()).length>30);
+    await qaPage.getByRole('button',{name:'Prepare Scene',exact:true}).click();
+    assert.equal(await qaPage.locator('.ar-prep-dialog').count(),1);
+    await qaPage.getByRole('button',{name:'Return to scene'}).click();
+    await qaPage.getByRole('button',{name:'Assisted Combat'}).click();
+    assert.equal(await qaPage.locator('.ar-combat-assist-dialog').count(),1);
+    if(i===1){
+      await qaPage.locator('#ar-combat-enemy-count').selectOption('2');
+      await qaPage.locator('#ar-combat-include-party').check();
+      await qaPage.locator('#ar-combat-confirm').check();
+      await qaPage.getByRole('button',{name:'Stage selected combatants'}).click();
+      assert.equal(await qaPage.evaluate(()=>page),'combat');
+      stagedCombatSnapshot=(await qaRead()).combat;
+      assert.equal(stagedCombatSnapshot.participants.length,8);
+      assert.equal(stagedCombatSnapshot.active,false,'DM must initiate combat separately');
+      assert.ok(stagedCombatSnapshot.participants.every(x=>x.init===0));
+      await qaPage.evaluate(()=>goto('runner'));
+    }else{
+      await qaPage.getByRole('button',{name:'Stay in Adventure Runner'}).click();
+    }
+    if(i===3){
+      await qaPage.locator('.dm-journal > summary').click();
+      await qaPage.locator('#dm-journal-kind').selectOption('choice');
+      await qaPage.locator('#dm-journal-text').fill('The six heroes chose to protect the tiny traveler.');
+      await qaPage.getByRole('button',{name:'Record Event'}).click();
+      await qaPage.locator('.dm-journal > summary').click();
+      await qaPage.getByRole('button',{name:'Preview Recap'}).click();
+      assert.match(await qaPage.locator('.dm-journal-recap pre').innerText(),/six heroes chose/);
+      await qaPage.locator('#dm-journal-approve').check();
+      await qaPage.getByRole('button',{name:'Approve Recap'}).click();
+    }
+  }
+  const qaAfterScenes=await qaRead();
+  assert.deepEqual(qaAfterScenes.pcs,qaBaseline.pcs,'Character records never changed');
+  assert.deepEqual(qaAfterScenes.sheets,qaBaseline.sheets,'Character sheets never changed');
+  assert.deepEqual(qaAfterScenes.decisions,qaBaseline.decisions,'No decisions automatically decided');
+  assert.deepEqual(qaAfterScenes.maps,qaBaseline.maps,'Scene preparation never changes maps');
+  assert.deepEqual(qaAfterScenes.combat,stagedCombatSnapshot,'Story progress never overwrites staged combat');
+  assert.equal(qaAfterScenes.campaign.session,0);
+  assert.equal(qaAfterScenes.sessions.find(x=>x.id==='vesper-session-1').status,'Planned');
+  assert.equal(qaAfterScenes.sessionJournal.sessions['vesper-session-1'].entries.length,1);
+  assert.match(qaAfterScenes.sessionJournal.sessions['vesper-session-1'].approved.text,/tiny traveler/);
+  assert.doesNotMatch(qaAfterScenes.sessionJournal.sessions['vesper-session-1'].approved.text,
+    /ACCEPTANCE PRIVATE|King Vesper|Queen Aurelia/);
+
+  // HDMI-style second tab and privacy boundary; no physical television is claimed.
+  const tvPage=await qaContext.newPage();
+  tvPage.on('pageerror',e=>qaErrors.push(e.message));
+  const qaSession=await qaPage.evaluate(()=>liveSessionId());
+  await tvPage.goto('http://127.0.0.1:8767/player-display.html#session='+qaSession);
+  await qaPage.evaluate(()=>window.SHLive.publish());
+  await tvPage.waitForFunction(()=>document.querySelectorAll('.party-card').length===6);
+  assert.equal(await tvPage.locator('.party-card').count(),6);
+  const tvText=await tvPage.locator('body').innerText();
+  assert.doesNotMatch(tvText,/tiny traveler|ACCEPTANCE PRIVATE|King Vesper|Queen Aurelia/,
+    'Player TV never receives DM journal, secrets or script text');
+
+  // Save-failure recovery in the same playthrough: stop navigation and retain text.
+  await qaPage.locator('#ar-readAloud').fill('ACCEPTANCE UNSAVED NARRATION');
+  await qaPage.evaluate(()=>{
+    const prior=Storage.prototype.setItem;
+    window.__acceptRestore=()=>{Storage.prototype.setItem=prior};
+    Storage.prototype.setItem=function(k,v){if(k==='shattered-hive-v1')throw Error('quota test');return prior.call(this,k,v)};
+  });
+  await qaPage.locator('.ar-scene').nth(8).click();
+  assert.equal(await qaPage.locator('.ar-transition-dialog').count(),0,
+    'Cannot switch scenes if draft save fails');
+  assert.equal(await qaPage.locator('#ar-readAloud').inputValue(),'ACCEPTANCE UNSAVED NARRATION');
+  await qaPage.evaluate(()=>window.__acceptRestore());
+  await guardedClick(qaPage,qaPage.locator('.ar-scene').nth(8));
+  assert.equal((await qaRead()).adventureScriptDraft.scenes['a1-scene-10'].readAloud,
+    'ACCEPTANCE UNSAVED NARRATION');
+  await qaPage.reload();
+  await qaPage.evaluate(()=>goto('runner'));
+  const qaAfterReload=await qaRead();
+  assert.deepEqual(qaAfterReload.pcs,qaBaseline.pcs);
+  assert.deepEqual(qaAfterReload.decisions,qaBaseline.decisions);
+  assert.equal(qaAfterReload.sessionJournal.sessions['vesper-session-1'].approved.text,
+    qaAfterScenes.sessionJournal.sessions['vesper-session-1'].approved.text);
+  assert.equal(qaAfterReload.sessions.find(x=>x.id==='vesper-session-1').status,'Planned');
+  assert.equal(await qaPage.evaluate(()=>window.SHCloud?.isLinked?.()),false);
+  assert.deepEqual(qaErrors,[],'Combined acceptance had no uncaught browser errors');
+  await qaContext.close();
+  console.log('PASS: six-phase DM Cockpit integrated acceptance; 6 heroes + gathering + 10 scenes, preparation, combat, journal, TV, save recovery and unchanged live progress');
+
   const after=await read();
   assert.equal(after.campaign.session,0);
   assert.equal(after.sessions.find(x=>x.id==='vesper-session-1').status,'Planned');
