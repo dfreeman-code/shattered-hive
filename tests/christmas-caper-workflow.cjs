@@ -1332,7 +1332,7 @@ async function guardedClick(p,locator){
   await prepP2.getByRole('button',{name:'Prepare Scene',exact:true}).click();
   assert.equal(await prepP2.locator('.ar-prep-dialog').count(),1);
   assert.equal((await prepRead2()).adventureScriptDraft.scenes['a1-scene-04'].readAloud,'STILL UNSAVED IF STORAGE FAILS');
-  await prepP2.getByRole('button',{name:'Encounter Library'}).click();
+  await prepP2.locator('.ar-prep-dialog').getByRole('button',{name:'Encounter Library'}).click();
   assert.equal(await prepP2.evaluate(()=>page),'encounters');
   const finalPrep=await prepRead2();
   for(const key of ['pcs','decisions','combat','maps','christmasSceneMaps','sessions','quests']){
