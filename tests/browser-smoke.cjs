@@ -7,6 +7,16 @@ async function check(label, fn) {
   try { await fn(); results.push({label,status:'PASS'}); console.log('PASS', label); }
   catch(e) { results.push({label,status:'FAIL',error:e.message}); console.error('FAIL',label,e.message); }
 }
+
+async function clickGuardedScene(p,locator){
+ await locator.click();
+ if(await p.locator('.ar-transition-dialog').count()){
+  await p.locator('#ar-transition-decisions').check();
+  if(await p.locator('#ar-transition-combat').count())await p.locator('#ar-transition-combat').check();
+  await p.getByRole('button',{name:'Confirm next scene'}).click();
+ }
+}
+
 (async () => {
  const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
  const context=await browser.newContext({viewport:{width:1365,height:900},acceptDownloads:true});
@@ -171,7 +181,7 @@ async function check(label, fn) {
   const initial=await first.locator('.ar-scene-count').innerText();
   const raw=await page.evaluate(()=>adventureRunnerScene(0).readAloud||'');
   await page.locator('#ar-readAloud').fill(raw+' QA scene coverage note');
-  await page.getByRole('button',{name:/Next scene/}).click();
+  await clickGuardedScene(page,page.getByRole('button',{name:/Next scene/}));
   assert.ok(Number((await first.locator('.ar-scene-count').innerText()).split('/')[0])>=1);
   await page.reload({waitUntil:'domcontentloaded'});
   assert.ok((await page.evaluate(()=>adventureRunnerScene(0).readAloud||'')).includes('QA scene coverage note'));
@@ -381,7 +391,7 @@ async function check(label, fn) {
   assert.equal(await page.locator('.ar-other-cues').evaluate(e=>e.open),true,'Secondary cue remains expanded while selected');
   await page.getByRole('button',{name:'All sections'}).click();
   assert.equal(await page.locator('.ar-reading-section').count(),9);
-  await page.locator('.ar-scene').nth(1).click();
+  await clickGuardedScene(page,page.locator('.ar-scene').nth(1));
   assert.equal(await page.locator('.ar-priority-cues .ar-tab').count(),5);
   const after=await page.evaluate(()=>JSON.stringify({
    campaign:db.campaign,pcs:db.pcs,npcs:db.npcs,sessions:db.sessions,
@@ -415,10 +425,10 @@ async function check(label, fn) {
   await footer.getByRole('button',{name:'Back to quick cues'}).click();
   assert.equal(await page.locator('.ar-priority-cues .ar-tab[aria-pressed="true"]').count(),1);
   assert.equal(await page.locator('.ar-priority-cues .ar-tab[aria-pressed="true"]').evaluate(el=>document.activeElement===el),true);
-  await footer.getByRole('button',{name:'Following scene'}).click();
+  await clickGuardedScene(page,footer.getByRole('button',{name:'Following scene'}));
   assert.equal(await page.locator('.ar-scene[aria-current="step"]').count(),1);
   assert.match(await page.locator('.ar-scene[aria-current="step"]').innerText(),/02/);
-  await page.locator('.ar-reading-footer').getByRole('button',{name:'Earlier scene'}).click();
+  await clickGuardedScene(page,page.locator('.ar-reading-footer').getByRole('button',{name:'Earlier scene'}));
   assert.match(await page.locator('.ar-scene[aria-current="step"]').innerText(),/01/);
   const after=await page.evaluate(()=>JSON.stringify({
    campaign:db.campaign,pcs:db.pcs,npcs:db.npcs,quests:db.quests,
