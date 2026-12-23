@@ -1689,6 +1689,15 @@ async function guardedClick(p,locator){
       notes:'ACCEPTANCE PRIVATE SHEET NOTE '+i}]));
     d.combat={name:'New Encounter',round:1,turn:0,active:false,participants:[],history:[]};
     d.sessionCommandSessionId='vesper-session-1';
+    // No default saved ten-scene DM script is bundled. Provide synthetic
+    // narration for this isolated rehearsal; the real DM must verify their drafts.
+    d.adventureScriptDraft={adventureId:'vesper-adventure-1',scenes:Object.fromEntries(
+      Array.from({length:10},(_,i)=>['a1-scene-'+String(i+1).padStart(2,'0'),{
+        readAloud:'ACCEPTANCE ONLY: Story scene '+(i+1)+' opens under the moonlit garden roots.',
+        npcDialogue:'Fictional narrator '+(i+1)+': What do you do?',
+        choices:'Ask the players; do not force a decision.',
+        clues:'DM ONLY: Synthetic private clue '+(i+1)
+      }]))};
     localStorage.setItem('shattered-hive-v1',JSON.stringify(d));
   });
   await qaPage.reload();
