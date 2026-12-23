@@ -1273,6 +1273,75 @@ async function guardedClick(p,locator){
   assert.deepEqual(guardErrors,[],'No guarded-navigation JS errors');
   await gctx.close();
 
+
+  // Assisted DM one-click preparation: one synthetic browser, never a real cloud campaign.
+  const prepCtx2=await browser.newContext({viewport:{width:1380,height:900}});
+  const prepP2=await prepCtx2.newPage(),prepErrors2=[];
+  prepP2.on('pageerror',e=>prepErrors2.push(e.message));
+  prepP2.on('dialog',d=>{void d.accept().catch(()=>{});});
+  await prepP2.goto('http://127.0.0.1:8767/index.html');
+  await prepP2.evaluate(()=>{
+    const d=JSON.parse(localStorage.getItem('shattered-hive-v1'));
+    d.pcs=Array.from({length:6},(_,i)=>({id:'prep-hero-'+i,name:'Fictional Hero '+i,
+      species:'Antfolk',class:'Fighter',level:1,status:'Active',hp:12,ac:15}));
+    localStorage.setItem('shattered-hive-v1',JSON.stringify(d));
+  });
+  await prepP2.reload();
+  const prepRead2=()=>prepP2.evaluate(()=>JSON.parse(localStorage.getItem('shattered-hive-v1')));
+  await prepP2.evaluate(()=>goto('runner'));
+  const prepBefore2=await prepRead2();
+  await prepP2.getByRole('button',{name:'Prepare Scene',exact:true}).click();
+  assert.equal(await prepP2.locator('.ar-prep-dialog').count(),1);
+  assert.match(await prepP2.locator('.ar-prep-dialog').innerText(),/Narrative scene: no map required/);
+  assert.equal(await prepP2.getByRole('button',{name:'Open DM map'}).isDisabled(),true);
+  assert.deepEqual(await prepRead2(),prepBefore2,'Opening scene preflight never writes campaign data');
+  await prepP2.getByRole('button',{name:'Return to scene'}).click();
+  assert.equal(await prepP2.locator('.ar-prep-dialog').count(),0);
+  await prepP2.evaluate(()=>adventureRunnerGo(3));
+  const beforeBerry=await prepRead2();
+  await prepP2.getByRole('button',{name:'Prepare Scene',exact:true}).click();
+  assert.match(await prepP2.locator('.ar-prep-dialog').innerText(),/Frozen Berry Clearing/);
+  assert.match(await prepP2.locator('.ar-prep-dialog').innerText(),/Frozen Berry Mischief/);
+  assert.match(await prepP2.locator('.ar-prep-dialog').innerText(),/Music/);
+  assert.deepEqual(await prepRead2(),beforeBerry,'Preparation preview must not change map share, combat or music');
+  await prepP2.getByRole('button',{name:'Return to scene'}).click();
+  await prepP2.evaluate(()=>{
+    db.christmasSceneMaps||={};
+    db.christmasSceneMaps['a1-scene-04']='missing-on-purpose';
+    save();render();
+  });
+  const missingBefore=await prepRead2();
+  await prepP2.getByRole('button',{name:'Prepare Scene',exact:true}).click();
+  assert.match(await prepP2.locator('.ar-prep-dialog').innerText(),/Missing assigned map: missing-on-purpose/);
+  assert.equal(await prepP2.getByRole('button',{name:'Open DM map'}).isDisabled(),true);
+  assert.deepEqual(await prepRead2(),missingBefore,'Missing map must preserve the manual map override');
+  await prepP2.getByRole('button',{name:'Return to scene'}).click();
+  await prepP2.locator('#ar-readAloud').fill('STILL UNSAVED IF STORAGE FAILS');
+  await prepP2.evaluate(()=>{
+    const prior=Storage.prototype.setItem;
+    window.__restoreScenePrepStorage=()=>{Storage.prototype.setItem=prior};
+    Storage.prototype.setItem=function(k,v){
+      if(k==='shattered-hive-v1')throw new Error('quota test');
+      return prior.call(this,k,v);
+    };
+  });
+  await prepP2.getByRole('button',{name:'Prepare Scene',exact:true}).click();
+  assert.equal(await prepP2.locator('.ar-prep-dialog').count(),0,'Failed draft persistence blocks scene preflight');
+  assert.equal(await prepP2.locator('#ar-readAloud').inputValue(),'STILL UNSAVED IF STORAGE FAILS');
+  await prepP2.evaluate(()=>window.__restoreScenePrepStorage());
+  await prepP2.getByRole('button',{name:'Prepare Scene',exact:true}).click();
+  assert.equal(await prepP2.locator('.ar-prep-dialog').count(),1);
+  assert.equal((await prepRead2()).adventureScriptDraft.scenes['a1-scene-04'].readAloud,'STILL UNSAVED IF STORAGE FAILS');
+  await prepP2.getByRole('button',{name:'Encounter Library'}).click();
+  assert.equal(await prepP2.evaluate(()=>page),'encounters');
+  const finalPrep=await prepRead2();
+  for(const key of ['pcs','decisions','combat','maps','christmasSceneMaps','sessions','quests']){
+    assert.deepEqual(finalPrep[key],missingBefore[key],'Scene preflight must preserve '+key);
+  }
+  assert.equal(finalPrep.campaign.session,0);
+  assert.deepEqual(prepErrors2,[]);
+  await prepCtx2.close();
+
   const after=await read();
   assert.equal(after.campaign.session,0);
   assert.equal(after.sessions.find(x=>x.id==='vesper-session-1').status,'Planned');
