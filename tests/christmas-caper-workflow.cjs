@@ -1499,6 +1499,70 @@ async function guardedClick(p,locator){
   assert.deepEqual(partyErrors,[],'No dashboard JavaScript errors');
   await partyCtx.close();
 
+
+  // DM NPC Dialogue Assistant — script-only, archived lore opt-in, and no writes.
+  const npcCtx=await browser.newContext({viewport:{width:1360,height:900}});
+  const npcPage=await npcCtx.newPage(),npcErrors=[];
+  npcPage.on('pageerror',e=>npcErrors.push(e.message));
+  npcPage.on('dialog',d=>{void d.accept().catch(()=>{});});
+  await npcPage.goto('http://127.0.0.1:8767/index.html');
+  await npcPage.evaluate(()=>{
+    const d=JSON.parse(localStorage.getItem('shattered-hive-v1'));
+    d.pcs=[{id:'npc-test-hero',name:'Fictional Hero',class:'Fighter',species:'Antfolk',status:'Active',level:1}];
+    d.adventureScriptDraft ||= {adventureId:'vesper-adventure-1',scenes:{}};
+    d.adventureScriptDraft.adventureId='vesper-adventure-1';
+    d.adventureScriptDraft.scenes ||= {};
+    const id='a1-scene-01';
+    d.adventureScriptDraft.scenes[id] ||= {};
+    d.adventureScriptDraft.scenes[id].npcDialogue='Mayor Maribel: Welcome! <img src=x onerror=alert(1)> What would you like to know?';
+    d.adventureScriptDraft.scenes[id].clues='SECRET CLUE only if a player asks a question';
+    d.adventureScriptDraft.scenes[id].choices='The player may refuse to speak';
+    d.adventureScriptDraft.scenes[id].checks='Optional Insight DC 10';
+    d.adventureScriptDraft.scenes[id].dmNotes='Do not predetermine a response';
+    d.npcs=[{id:'archived-npc',name:'Professor Chirpwick',species:'Cricket',
+      role:'Archived royal musician',location:'Old Root Tunnel',relationship:'Unknown',
+      notes:'Legacy notes <img src=x onerror=alert(1)>',
+      secret:'ARCHIVED SECRET - not canon <img src=x onerror=alert(1)>'}];
+    localStorage.setItem('shattered-hive-v1',JSON.stringify(d));
+  });
+  await npcPage.reload();
+  await npcPage.evaluate(()=>goto('runner'));
+  const npcRead=()=>npcPage.evaluate(()=>JSON.parse(localStorage.getItem('shattered-hive-v1')));
+  const npcBefore=await npcRead();
+  const assistant=npcPage.locator('.ar-npc-dialogue');
+  assert.equal(await assistant.count(),1,'NPC assistant is mounted in Adventure Runner');
+  await assistant.locator('> summary').click();
+  assert.match(await assistant.innerText(),/Mayor Maribel: Welcome!/);
+  assert.match(await assistant.innerText(),/If a player asks for help/);
+  assert.match(await assistant.innerText(),/If a player is suspicious/);
+  assert.equal(await assistant.locator('img').count(),0,'Untrusted script cannot inject HTML');
+  const privateGuide=assistant.locator('.ar-npc-private').first();
+  assert.equal(await privateGuide.evaluate(el=>el.open),false,'DM clue boundaries are collapsed by default');
+  await privateGuide.locator('summary').click();
+  assert.match(await privateGuide.innerText(),/SECRET CLUE only if a player asks a question/);
+  assert.match(await privateGuide.innerText(),/The player may refuse to speak/);
+  const library=assistant.locator('.ar-npc-private').nth(1);
+  assert.equal(await library.evaluate(el=>el.open),false,'Legacy NPC lookup hidden by default');
+  await library.locator('summary').click();
+  assert.match(await library.innerText(),/earlier Aurelia\/Mycora campaign draft/);
+  assert.match(await library.innerText(),/No full-name match/);
+  await assistant.locator('#ar-npc-dialogue-select').selectOption('archived-npc');
+  assert.match(await assistant.locator('#ar-npc-dialogue-record').innerText(),/Professor Chirpwick/);
+  const npcSecret=assistant.locator('#ar-npc-dialogue-record details');
+  assert.equal(await npcSecret.count(),1);
+  assert.equal(await npcSecret.evaluate(el=>el.open),false,'Archived NPC secret is collapsed by default');
+  assert.equal(await assistant.locator('img').count(),0,'Existing record strings are HTML escaped');
+  assert.deepEqual(await npcRead(),npcBefore,'NPC dialogue lookup must not persist state or change the active story');
+  // Prologue and the gathering must expose the same assistant while respecting original scene scripts.
+  await npcPage.evaluate(()=>christmasIntroGo('gathering'));
+  assert.equal(await npcPage.locator('.ar-npc-dialogue').count(),1);
+  await npcPage.locator('.ar-npc-dialogue > summary').click();
+  assert.match(await npcPage.locator('.ar-npc-dialogue').innerText(),/Approved scene dialogue/);
+  assert.deepEqual((await npcRead()).decisions,npcBefore.decisions);
+  assert.equal((await npcRead()).campaign.session,0);
+  assert.deepEqual(npcErrors,[],'No NPC dialogue panel JavaScript errors');
+  await npcCtx.close();
+
   const after=await read();
   assert.equal(after.campaign.session,0);
   assert.equal(after.sessions.find(x=>x.id==='vesper-session-1').status,'Planned');
