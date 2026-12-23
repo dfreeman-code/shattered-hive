@@ -3199,7 +3199,7 @@ function adventureSessionJournal(){
   '<li class="dm-journal-entry"><div><b>'+esc(DM_JOURNAL_KINDS[e.kind]||'Recorded event')+'</b> · '+
   esc(e.scene||'Unspecified scene')+'</div><p>'+esc(e.text||'')+'</p>'+
   '<button class="btn small secondary" type="button" onclick="dmJournalDelete('+esc(JSON.stringify(e.id))+')">Delete recorded event</button></li>').join('');
- return '<details class="card dm-journal" aria-label="Session Memory and Recaps"><summary><b>Session Memory & Recaps</b> · '+
+ return '<details class="card dm-journal" aria-label="Session Memory and Recaps" '+(dmJournalPreviewOpen?'open':'')+'><summary><b>Session Memory & Recaps</b> · '+
   item.entries.length+' recorded events</summary>'+
   '<p><b>Session:</b> '+esc(session.name||'Unnamed session')+'</p>'+
   '<p class="muted">DM-only. Record what players actually did. Nothing is drawn automatically from planned dialogue, battle preparation or unplayed choices. Viewing this panel never advances the session.</p>'+
