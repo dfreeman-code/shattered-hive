@@ -290,7 +290,21 @@
    if(e.kind==='monster'&&Object.hasOwn(e,'canonicalEncounter')){
     const def=OPTIONAL_ENCOUNTERS[e.canonicalEncounter];
     if(!def||!Object.hasOwn(OPTIONAL_ENCOUNTERS,e.canonicalEncounter)||e.name!==def.name||!eligibleEncounter(e.canonicalEncounter,pcs)){invalid('Optional encounter reference or party size changed; review this creature');continue}
+    if(entries.some(other=>{
+     if(other===e||other?.kind!=='monster')return false;
+     const alias=encounterAlias(other.name);
+     return alias?.group===def.group&&(!alias.key||alias.key===e.canonicalEncounter);
+    })){invalid('Conflicting planned creature identity; remove the duplicate or ambiguous draft entry');continue}
     const result=encounterExisting(m,e);if(result.error){invalid(result.error);continue}canonicalMatch=result.token;
+   }else if(e.kind==='monster'){
+    const alias=encounterAlias(name);
+    if(alias){
+     const staged=(m.tokens||[]).filter(t=>t.kind==='monster'&&Object.hasOwn(OPTIONAL_ENCOUNTERS,t.canonicalEncounter)&&OPTIONAL_ENCOUNTERS[t.canonicalEncounter].group===alias.group);
+     if(!alias.key&&staged.length){invalid('Existing staged creature identity is ambiguous; use its numbered name');continue}
+     const matches=staged.filter(t=>t.canonicalEncounter===alias.key);
+     if(matches.length>1){invalid('Multiple existing tokens match this creature; review before staging');continue}
+     canonicalMatch=matches[0];
+    }
    }
    if(e.kind==='marker'&&e.canonicalEncounter){
     const matches=markers.filter(t=>t.canonicalEncounter===e.canonicalEncounter||(e.guideId&&t.id===e.guideId)||(t.type===e.type&&norm(t.title)===norm(name)));

@@ -55,6 +55,10 @@ async function ready(){for(let n=0;n<60;n++){try{await new Promise((ok,no)=>http
   await open(DOORS,'encounter:a1-scene-05');assert.equal(await clues.count(),0);assert.match(await dialog.innerText(),/geometry changed/);await close();
   await page.evaluate(()=>{currentMap().cols=40;window.qaPcs=clone(db.pcs);db.pcs=db.pcs.slice(0,3)});
   await open(BERRY,'encounter:a1-scene-04');await load(true);assert.equal(await dialog.locator('.staging-row').count(),5);assert.equal(await dialog.getByText('Snow-Tuft Mite 2',{exact:false}).count(),0);await close();await page.evaluate(()=>{db.pcs=window.qaPcs});
+  // A manual legacy alias cannot sneak an extra creature into the same canonical draft.
+  await open(BERRY,'encounter:a1-scene-04');await load(true);
+  await dialog.locator('#staging-name').fill('Snow-Tuft Mite (draft)');await dialog.getByRole('button',{name:'Add hidden enemy token'}).click();
+  assert.match(await dialog.innerText(),/Conflicting planned creature identity/);await saveLayout.click();assert.match(await dialog.locator('#staging-message').innerText(),/Correct blocked/);await close();
   // Already-applied PC/NPC layouts must remain intact, even with optional monsters.
   await open(BERRY,'a1-scene-04');await waitArt();await dialog.getByRole('button',{name:'Load suggested player positions'}).click();await saveLayout.click();await place.click();assert(await place.isDisabled());
   await dialog.getByRole('button',{name:'Switch to NPC & merchant staging'}).click();await waitArt();await dialog.getByRole('button',{name:'Load suggested NPC positions'}).click();await saveLayout.click();await place.click();assert(await place.isDisabled());
