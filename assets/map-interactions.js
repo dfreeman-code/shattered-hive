@@ -5,7 +5,7 @@
 const GAME_DEFS=[
  {id:'needle',name:'Pine-Needle Toss',symbol:'🎯',heading:'PINE-NEEDLE TOSS',x:14,y:74.5,location:'Training Grounds',npc:'vesper-maribel'},
  {id:'dance',name:'Firefly Lantern Dance',symbol:'✧',heading:'FIREFLY LANTERN DANCE',x:65,y:60.3,location:'Heartroot Plaza approach',npc:'vesper-maribel'},
- {id:'honeycake',name:'Honeycake Tasting',symbol:'♨',x:30,y:48.5,location:'Market Row',npc:'vesper-bramble'}
+ {id:'honeycake',name:'Honeycake Tasting',symbol:'♨',x:30,y:53,location:'Market Row',npc:'vesper-bramble'}
 ];
 const MONSTERS={
  'mite-1':{card:'mites',scene:3,id:'caper-encounter-mites'},
@@ -123,6 +123,10 @@ function info(m,kind,id){
  }
  return null;
 }
+function activityControls(m){
+ if(mapState().viewMode==='player')return '';
+ const list=games(m);return list.length?'<div class="map-world-entry" style="flex-wrap:wrap"><strong>Festival activities</strong>'+list.map(g=>'<button type="button" class="btn small secondary" data-map-activity="'+g.id+'">'+escText(g.name)+'</button>').join('')+'</div>':'';
+}
 function selectedButton(t){
  return t&&t.kind!=='pc'&&mapState().viewMode!=='player'?'<button type="button" class="btn small secondary" data-map-selected-interaction="'+escText(t.id)+'">Interaction details</button>':'';
 }
@@ -140,7 +144,7 @@ function descriptor(el){
  if(el.dataset.mapSelectedInteraction)return ['token',el.dataset.mapSelectedInteraction];
  return null;
 }
-const target=e=>e.target?.closest?.('#map-board [data-map-activity],#map-board [data-dm-marker],#map-board [data-token],[data-map-selected-interaction]');
+const target=e=>e.target?.closest?.('[data-map-activity],#map-board [data-dm-marker],#map-board [data-token],[data-map-selected-interaction]');
 function node(tag,cls,value){const e=document.createElement(tag);if(cls)e.className=cls;if(value!==undefined)e.textContent=value;return e}
 function position(){
  if(!popup||!anchor?.isConnected||!eligible()){close();return}
@@ -208,5 +212,5 @@ document.addEventListener('keydown',e=>{
 },true);
 document.addEventListener('scroll',e=>{if(popup&&!popup.contains(e.target))close()},true);
 window.addEventListener('resize',close);document.addEventListener('fullscreenchange',close);
-root.SHMapInteractions={pins,selectedButton,close};
+root.SHMapInteractions={pins,selectedButton,activityControls,close};
 })(window);
