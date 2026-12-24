@@ -160,6 +160,17 @@ try{
  assert.equal(visual.header,'none');assert.equal(visual.footer,'none');
  assert(visual.w<=visual.vw+2&&visual.h<=visual.vh+2);
  assert(parseFloat(visual.label)>=15,'TV labels should be readable');
+ // Only the already shared creature can receive an enlarged footprint and opted-in turn ring.
+ await dm.evaluate(()=>{const m=currentMap(),t=m.tokens.find(x=>x.id==='mite');t.footprint=2;t.combatantId='tv-tactics-visible';db.combat={name:'Synthetic TV test',round:1,turn:0,active:true,history:[],participants:[{id:'tv-tactics-visible',name:'Mite Scout',kind:'Enemy'},{id:'tv-tactics-secret',name:'HIDDEN QUEEN',kind:'Enemy'}]};m.tokens.find(x=>x.id==='secret').combatantId='tv-tactics-secret';combatInitiativeTvVisible=true;window.SHLive.publish()});
+ await until(()=>player.locator('#live-board .token.other.is-current-turn').count().then(x=>x===1));
+ const largeRatio=await player.evaluate(()=>{const b=document.getElementById('live-board'),t=b.querySelector('.token.other');return t.getBoundingClientRect().width/(b.clientWidth/Number(b.style.getPropertyValue('--cols')))});
+ assert(Math.abs(largeRatio-1.3)<.05,'TV compact footprint must occupy 65% of two cells');
+ await dm.evaluate(()=>{db.combat.turn=1;window.SHLive.publish()});
+ await until(()=>player.locator('#live-board .token.is-current-turn').count().then(x=>x===0));
+ assert(!(await player.locator('body').innerText()).includes('HIDDEN QUEEN'),'Hidden active combatant name leaked');
+ await dm.evaluate(()=>{db.combat.turn=0;combatInitiativeTvVisible=false;window.SHLive.publish()});
+ await until(()=>player.locator('#tv-initiative').evaluate(el=>el.hidden));
+ assert.equal(await player.locator('#live-board .token.is-current-turn').count(),0,'Turning off shared initiative must remove active token ring');
  await dm.evaluate(()=>{currentMap().name='Mushroom Market Festival';currentMap().revealed=[];save();render()});
  await until(()=>player.locator('#tv-hud-scene').innerText().then(x=>x==='Mushroom Market Festival'));
  assert.equal(await player.locator('.token').count(),0,'Unrevealed tokens leaked to TV');
