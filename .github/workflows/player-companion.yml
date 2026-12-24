@@ -28,7 +28,7 @@ jobs:
           PGPASSWORD: qa-local-only
         run: psql -h 127.0.0.1 -U qa -d companion_test -v ON_ERROR_STOP=1 -f tests/player-companion-db.sql
   browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
