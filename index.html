@@ -692,6 +692,8 @@ main:has(.map-layout.is-wide){max-width:1740px}
 .map-inspect-viewport.is-panning,.map-inspect-viewport.is-panning *{cursor:grabbing!important}
 .map-inspect-pan[aria-pressed="true"]{outline:2px solid #d8bc68;outline-offset:1px}
 /* Tactical tools are read-only overlays until an explicit confirmed action. */
+#map-tactical-container{display:contents}
+.tabletop-foot .map-tactical-toggle{display:inline-flex;align-items:center;height:19px;min-height:0;padding:1px 8px;margin-left:10px;font-size:12px;line-height:15px;vertical-align:middle}
 #map-tactical-overlay{position:absolute;inset:0;z-index:6;pointer-events:none;overflow:hidden}
 #map-tactical-overlay svg{width:100%;height:100%;display:block;pointer-events:none}
 #map-board .map-token.is-current-turn::after{content:"";position:absolute;inset:-4px;border:2px solid #97f3b3;border-radius:50%;box-shadow:0 0 8px #52d68a;pointer-events:none;z-index:5}
@@ -5113,7 +5115,7 @@ function tabletopPage(board,m,ms,player){
  const quickFog=player?'':'<span class="tabletop-dm-fog" role="group" aria-label="Quick fog tools">'+
   ['off','reveal','hide'].map((key,i)=>'<button type="button" class="btn secondary small" aria-pressed="'+(ms.fogTool===key)+'" onclick="mapSetFogTool(&quot;'+key+'&quot;)">'+['Move','Reveal','Cover'][i]+'</button>').join('')+'</span>';
  const partyRows=tabletopPartyHudRows();
- return '<section class="tabletop-shell'+(tabletopPartyHudVisible?'':' tabletop-party-hidden')+'" role="region" aria-label="Full-screen tabletop"><div class="tabletop-toolbar"><strong>✿ Tabletop · '+esc(m.name)+'</strong><label>Scene '+select+'</label>'+miniTokenSizeControl()+autoFog+quickFog+grid+toggle+(player?'':livePlayerDisplayButton()+mapTvStatus())+'<button type="button" class="btn secondary small" id="tabletop-party-toggle" aria-pressed="'+tabletopPartyHudVisible+'" onclick="tabletopPartyHudToggle()">'+(tabletopPartyHudVisible?'Hide party HUD':'Show party HUD')+'</button>'+(player?'':mapTacticalControl())+'<span class="tabletop-spacer"></span>'+mapInspectControls()+'<button type="button" class="btn secondary small" onclick="tabletopExit()">✕ Exit tabletop</button></div>'+partyRows[0]+'<div class="tabletop-map-stage map-inspect-viewport" style="--tabletop-ratio:'+(mapCols(m)/mapRows(m))+'">'+board+'</div>'+partyRows[1]+'<div class="tabletop-foot">'+selected+' · Esc exits tabletop</div></section>';
+ return '<section class="tabletop-shell'+(tabletopPartyHudVisible?'':' tabletop-party-hidden')+'" role="region" aria-label="Full-screen tabletop"><div class="tabletop-toolbar"><strong>✿ Tabletop · '+esc(m.name)+'</strong><label>Scene '+select+'</label>'+miniTokenSizeControl()+autoFog+quickFog+grid+toggle+(player?'':livePlayerDisplayButton()+mapTvStatus())+'<button type="button" class="btn secondary small" id="tabletop-party-toggle" aria-pressed="'+tabletopPartyHudVisible+'" onclick="tabletopPartyHudToggle()">'+(tabletopPartyHudVisible?'Hide party HUD':'Show party HUD')+'</button><span class="tabletop-spacer"></span>'+mapInspectControls()+'<button type="button" class="btn secondary small" onclick="tabletopExit()">✕ Exit tabletop</button></div>'+partyRows[0]+'<div class="tabletop-map-stage map-inspect-viewport" style="--tabletop-ratio:'+(mapCols(m)/mapRows(m))+'">'+board+'</div>'+partyRows[1]+'<div class="tabletop-foot">'+selected+' · Esc exits tabletop'+(player?'':mapTacticalControl())+'</div></section>';
 }
 document.addEventListener('keydown',e=>{if(tabletopMode&&page==='maps'&&e.key==='Escape'){e.preventDefault();tabletopExit()}});
 
