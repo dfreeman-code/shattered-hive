@@ -35,3 +35,11 @@ Quality checks: all 51 exports decode, are non-silent, have finite samples, and 
 
 ### Starfall Gathering Bell
 The gathering script says a bell sounds from the great tree as all six heroes see one another. In Sound Studio, choose Christmas Caper or search for **Starfall Gathering Bell**. Trigger the single seven-second toll manually at that narration beat; it does not loop by default. This is distinct from Distant sleigh bells and does not alter or automatically advance any scene. The later mysterious bell below the roots remains a separate narrative cue.
+
+## Phase 3 — device-local custom library
+
+Custom imports now save the authorized source file, name, channel, duration, license note, loop and favorite in a separate IndexedDB database (`shattered-hive-sound-studio-v1`). Save/remove feedback is based on transaction completion; when a new import cannot be written, it remains visibly session-only and the source should be kept. Failed edits or deletions retain the prior saved record. The library loads only on opening Sound Studio, decodes restored audio only when requested, and never plays automatically.
+
+Use **Edit name / channel** on a custom clip, the Favorite buttons, and the respective Favorites only filters. Favorites appear first. Mixer levels and built-in favorites/loop preferences are recorded using individually scoped localStorage keys beginning `shattered-hive-audio-v1:`. These preferences and the audio database are separate from the campaign schema, JSON export and cloud sync; they do not travel between devices or browser profiles. Keep original source files, since clearing site data or browser eviction can remove the custom library. No storage permission prompt, automatic uploads, or Spotify connection. Previous session-only files must be imported again. Use one DM tab for editing the library; other open tabs do not live-refresh changes.
+
+Limits remain 16 custom clips, 30 MB each, 128 MB raw custom total and 128 MB decoded total, plus 32 simultaneous voices. Browser QA covers persistence, metadata, favorites, mixer, deletion, blocked storage, write failures, no auto playback, built-ins and unchanged campaign state. Physical playback remains a manual check.
