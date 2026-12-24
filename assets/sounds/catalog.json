@@ -1,0 +1,362 @@
+{
+  "version": 1,
+  "sounds": [
+    {
+      "name": "Sword strike",
+      "group": "combat",
+      "category": "effects",
+      "file": "sword-strike.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Shield block",
+      "group": "combat",
+      "category": "effects",
+      "file": "shield-block.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Arrow flight",
+      "group": "combat",
+      "category": "effects",
+      "file": "arrow-flight.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Spear thrust",
+      "group": "combat",
+      "category": "effects",
+      "file": "spear-thrust.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Heavy impact",
+      "group": "combat",
+      "category": "effects",
+      "file": "heavy-impact.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Clashing weapons",
+      "group": "combat",
+      "category": "effects",
+      "file": "clashing-weapons.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Armor rustle",
+      "group": "combat",
+      "category": "effects",
+      "file": "armor-rustle.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Missed swing",
+      "group": "combat",
+      "category": "effects",
+      "file": "missed-swing.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Wooden shield crack",
+      "group": "combat",
+      "category": "effects",
+      "file": "wooden-shield-crack.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Battle stomp",
+      "group": "combat",
+      "category": "effects",
+      "file": "battle-stomp.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Arcane spark",
+      "group": "magic",
+      "category": "effects",
+      "file": "arcane-spark.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Spell cast",
+      "group": "magic",
+      "category": "effects",
+      "file": "spell-cast.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Healing glow",
+      "group": "magic",
+      "category": "effects",
+      "file": "healing-glow.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Fire burst",
+      "group": "magic",
+      "category": "effects",
+      "file": "fire-burst.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Ice crack",
+      "group": "magic",
+      "category": "effects",
+      "file": "ice-crack.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Lightning crack",
+      "group": "magic",
+      "category": "effects",
+      "file": "lightning-crack.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Portal opening",
+      "group": "magic",
+      "category": "effects",
+      "file": "portal-opening.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Enchantment shimmer",
+      "group": "magic",
+      "category": "effects",
+      "file": "enchantment-shimmer.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Starfall Gathering Bell",
+      "group": "christmas",
+      "category": "effects",
+      "file": "starfall-gathering-bell.mp3",
+      "source": "Original generated Sound recording; single great-tree festival bell for The Six Heroes Gather. Level-adjusted with gentle fade."
+    },
+    {
+      "name": "Distant sleigh bells",
+      "group": "christmas",
+      "category": "effects",
+      "file": "distant-sleigh-bells.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Frozen berry roll",
+      "group": "christmas",
+      "category": "effects",
+      "file": "frozen-berry-roll.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Tinsel rustle",
+      "group": "christmas",
+      "category": "effects",
+      "file": "tinsel-rustle.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Gift ribbon tear",
+      "group": "christmas",
+      "category": "effects",
+      "file": "gift-ribbon-tear.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Starlight reveal",
+      "group": "christmas",
+      "category": "effects",
+      "file": "starlight-reveal.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Hollowroot guardian",
+      "group": "christmas",
+      "category": "effects",
+      "file": "hollowroot-guardian.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Forest floor",
+      "group": "environment",
+      "category": "ambience",
+      "file": "forest-floor.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Winter wind",
+      "group": "environment",
+      "category": "ambience",
+      "file": "winter-wind.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Rain on leaves",
+      "group": "environment",
+      "category": "ambience",
+      "file": "rain-on-leaves.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Crackling hearth",
+      "group": "environment",
+      "category": "ambience",
+      "file": "crackling-hearth.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Underground cavern",
+      "group": "environment",
+      "category": "ambience",
+      "file": "underground-cavern.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Mushroom market",
+      "group": "environment",
+      "category": "ambience",
+      "file": "mushroom-market.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Flowing creek",
+      "group": "environment",
+      "category": "ambience",
+      "file": "flowing-creek.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Night garden",
+      "group": "environment",
+      "category": "ambience",
+      "file": "night-garden.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Snowstorm",
+      "group": "environment",
+      "category": "ambience",
+      "file": "snowstorm.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Garden shed",
+      "group": "environment",
+      "category": "ambience",
+      "file": "garden-shed.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Bee buzz",
+      "group": "creatures",
+      "category": "effects",
+      "file": "bee-buzz.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Spider skitter",
+      "group": "creatures",
+      "category": "effects",
+      "file": "spider-skitter.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Ant march",
+      "group": "creatures",
+      "category": "effects",
+      "file": "ant-march.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Mantis snap",
+      "group": "creatures",
+      "category": "effects",
+      "file": "mantis-snap.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Moth flutter",
+      "group": "creatures",
+      "category": "effects",
+      "file": "moth-flutter.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Beetle scuttle",
+      "group": "creatures",
+      "category": "effects",
+      "file": "beetle-scuttle.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Tiny creature chirp",
+      "group": "creatures",
+      "category": "effects",
+      "file": "tiny-creature-chirp.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Giant footsteps",
+      "group": "creatures",
+      "category": "effects",
+      "file": "giant-footsteps.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Creaking door",
+      "group": "exploration",
+      "category": "effects",
+      "file": "creaking-door.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Footsteps on leaves",
+      "group": "exploration",
+      "category": "effects",
+      "file": "footsteps-on-leaves.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Footsteps on stone",
+      "group": "exploration",
+      "category": "effects",
+      "file": "footsteps-on-stone.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Pebble drop",
+      "group": "exploration",
+      "category": "effects",
+      "file": "pebble-drop.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Treasure discovery",
+      "group": "exploration",
+      "category": "effects",
+      "file": "treasure-discovery.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Branch snap",
+      "group": "exploration",
+      "category": "effects",
+      "file": "branch-snap.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Rope bridge creak",
+      "group": "exploration",
+      "category": "effects",
+      "file": "rope-bridge-creak.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    },
+    {
+      "name": "Secret mechanism",
+      "group": "exploration",
+      "category": "effects",
+      "file": "secret-mechanism.mp3",
+      "source": "Original generated sound; edited from Sound recordings"
+    }
+  ]
+}

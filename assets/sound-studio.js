@@ -4,7 +4,8 @@
   const categories = ['music', 'ambience', 'effects'];
   const labels = {music:'Music', ambience:'Ambience', effects:'Effects'};
   const maxClips = 16, maxFile = 30 * 1024 * 1024, maxDecoded = 128 * 1024 * 1024;
-  const tracks = new Map(), active = new Set(), gains = {};
+  const tracks = new Map(), builtIns = new Map(), active = new Set(), gains = {};
+  let catalogPromise, libraryList, libraryState;
   let context, serial = 0, stopGeneration = 0, busy = false, panel, status, list, count;
   const volumes = {music:0.40, ambience:0.50, effects:0.70};
   const el = (tag, text, attributes = {}) => {
@@ -29,13 +30,35 @@
     return context;
   }
   const bytes = buffer => buffer.length * buffer.numberOfChannels * 4;
+  const decodedBytes = () => [...tracks.values(), ...builtIns.values()].reduce((sum,t) => sum + (t.buffer ? bytes(t.buffer) : 0), 0);
+  const knownTrack = t => tracks.get(t.id) === t || builtIns.get(t.id) === t;
+  async function builtInBuffer(track, audio) {
+    if (track.buffer) return track.buffer;
+    if (!track.pending) {
+      track.pending = (async () => {
+        const response = await fetch(track.url, {credentials:'same-origin'});
+        if (!response.ok) throw new Error('Sound file unavailable. Try again later.');
+        const data = await response.arrayBuffer();
+        if (data.byteLength > maxFile) throw new Error('Sound file too large.');
+        const buffer = await audio.decodeAudioData(data);
+        if (!Number.isFinite(buffer.duration) || buffer.duration <= 0 || decodedBytes()+bytes(buffer)>maxDecoded) {
+          throw new Error('Native audio memory limit reached. Reload the page to clear the cache.');
+        }
+        track.buffer = buffer;
+        return buffer;
+      })().finally(() => { track.pending = null; refreshCounts(); });
+    }
+    refreshCounts();
+    return track.pending;
+  }
   const activeFor = id => [...active].filter(voice => voice.id === id);
   function refreshCounts() {
     count.textContent = active.size + (active.size === 1 ? ' active sound' : ' active sounds');
-    for (const row of list.children) {
+    for (const row of [...list.children, ...(libraryList ? libraryList.children : [])]) {
       const n = activeFor(Number(row.dataset.clip)).length;
-      row.querySelector('[data-voices]').textContent = n ? n + ' playing' : 'Ready';
-      row.querySelector('[data-stop]').disabled = !n;
+      const t = builtIns.get(Number(row.dataset.clip));
+      row.querySelector('[data-voices]').textContent = n ? n + ' playing' : t?.pending ? 'Loading…' : 'Ready';
+      row.querySelector('[data-stop]').disabled = !n && !t?.pending;
     }
   }
   function dispose(voice, stop) {
@@ -45,6 +68,7 @@
     try { voice.source.disconnect(); } catch {}
   }
   function stopClip(id) {
+    const t = builtIns.get(id); if (t) t.generation++;
     for (const voice of activeFor(id)) dispose(voice, true);
     refreshCounts();
   }
@@ -55,17 +79,20 @@
     say('Native sounds stopped. Spotify is controlled separately.');
   }
   async function play(track) {
-    const generation = stopGeneration;
+    const generation = stopGeneration, clipGeneration = track.generation;
     try {
       const audio = audioContext();
       // Called directly by the Play button; browsers may require a user gesture.
       if (audio.state !== 'running') await audio.resume();
-      if (generation !== stopGeneration || !tracks.has(track.id)) return;
+      if (generation !== stopGeneration || clipGeneration !== track.generation || !knownTrack(track)) return;
+      if (audio.state !== 'running') throw new Error('Audio is paused by the browser. Tap Play again.');
+      const buffer = track.buffer || await builtInBuffer(track, audio);
+      if (generation !== stopGeneration || clipGeneration !== track.generation || !knownTrack(track)) return;
       if (audio.state !== 'running') throw new Error('Audio is paused by the browser. Tap Play again.');
       if (track.loop && activeFor(track.id).length) return;
       if (active.size >= 32) throw new Error('Too many simultaneous sounds. Stop a sound first.');
       const source = audio.createBufferSource();
-      source.buffer = track.buffer;
+      source.buffer = buffer;
       source.loop = track.loop;
       source.connect(gains[track.category]);
       const voice = {id:track.id, source};
@@ -75,7 +102,7 @@
       refreshCounts();
       say('Playing ' + track.name + '.');
     } catch (error) {
-      if (generation === stopGeneration) say('Playback unavailable: ' + (error.message || 'try another audio file.'));
+      if (generation === stopGeneration && clipGeneration === track.generation) say('Playback unavailable: ' + (error.message || 'try another audio file.'));
     }
   }
   function renderClips() {
@@ -129,7 +156,7 @@
         try {
           const buffer = await audio.decodeAudioData(await file.arrayBuffer());
           if (!Number.isFinite(buffer.duration) || buffer.duration <= 0 ||
-              [...tracks.values()].reduce((total, t) => total + bytes(t.buffer), 0) + bytes(buffer) > maxDecoded) {
+              decodedBytes() + bytes(buffer) > maxDecoded) {
             throw new Error('decoded audio exceeds the session memory limit');
           }
           const id = ++serial;
@@ -143,6 +170,59 @@
       say(added + ' sound(s) ready.' + (failures.length ? ' Not added: ' + failures.join('; ') : ' Press Play to start.'));
     } catch (error) { say('Cannot load audio: ' + (error.message || 'unsupported browser')); }
     finally { busy = false; button.disabled = false; }
+  }
+  const categoryNames = {environment:'Environment & weather',creatures:'Insects & creatures',combat:'Combat',magic:'Magic & spells',exploration:'Exploration',christmas:'Christmas Caper'};
+  function renderLibrary() {
+    if (!libraryList) return;
+    const query = panel.querySelector('#sh-sound-library-search').value.trim().toLowerCase();
+    const category = panel.querySelector('#sh-sound-library-category').value;
+    const fragment = document.createDocumentFragment();
+    let shown = 0;
+    for (const track of builtIns.values()) {
+      if (category !== 'all' && track.group !== category || query && !track.name.toLowerCase().includes(query)) continue;
+      shown++;
+      const row = el('li', null, {'data-clip':track.id});
+      const info = el('div');
+      info.append(el('strong',track.name),el('small',categoryNames[track.group]+' · '+labels[track.category]),el('small','',{'data-voices':''}));
+      const actions = el('div',null,{class:'sh-sound-actions'});
+      const loopLabel = el('label',' Loop');
+      const loop = el('input',null,{type:'checkbox','aria-label':'Loop '+track.name});
+      loop.checked=track.loop;
+      loop.addEventListener('change',()=>{track.loop=loop.checked;for (const voice of activeFor(track.id)) voice.source.loop=track.loop;});
+      loopLabel.prepend(loop);
+      const trigger = el('button','Play',{type:'button',class:'btn small','aria-label':'Play '+track.name});
+      trigger.addEventListener('click',()=>play(track));
+      const stop = el('button','Stop',{type:'button',class:'btn small secondary','data-stop':'','aria-label':'Stop '+track.name});
+      stop.addEventListener('click',()=>stopClip(track.id));
+      actions.append(loopLabel,trigger,stop);row.append(info,actions);fragment.append(row);
+    }
+    libraryList.replaceChildren(fragment);
+    libraryState.textContent = shown+' of '+builtIns.size+' built-in sounds';
+    refreshCounts();
+  }
+  function loadLibrary() {
+    if (catalogPromise) return catalogPromise;
+    libraryState.textContent='Loading sound library…';
+    catalogPromise = (async()=>{
+      const r=await fetch('assets/sounds/catalog.json',{credentials:'same-origin'});
+      if(!r.ok) throw new Error('Sound catalog unavailable.');
+      const data=await r.json();
+      if(!Array.isArray(data.sounds)||data.sounds.length>100||!data.sounds.length) throw new Error('Invalid sound catalog.');
+      const clean=new Map(), slugs=new Set();
+      for(const item of data.sounds){
+        if(!item || typeof item.name!=='string'||!item.name.trim()||!Object.hasOwn(categoryNames,item.group)||
+          !categories.includes(item.category)||typeof item.file!=='string'||!/^[-a-z0-9]+\.mp3$/.test(item.file)||slugs.has(item.file)) throw new Error('Invalid sound catalog entry.');
+        slugs.add(item.file);
+        const id=-(clean.size+1);
+        clean.set(id,{id,name:item.name,group:item.group,category:item.category,url:'assets/sounds/'+item.file,loop:item.category==='ambience',generation:0});
+      }
+      for(const [id,track] of clean) builtIns.set(id,track);
+      renderLibrary();
+    })().catch(error=>{
+      libraryState.textContent='Built-in sounds unavailable. Custom audio and Spotify shortcuts still work.';
+      catalogPromise=null;
+    });
+    return catalogPromise;
   }
   function safeSpotifyLink(cue) {
     const raw = typeof cue.url === 'string' ? cue.url.trim() : '';
@@ -191,6 +271,7 @@
       #sh-sound-studio form .sh-check{display:flex;align-items:flex-start;gap:7px}
       #sh-sound-studio input[type=checkbox]{width:auto;min-width:0}
       #sh-sound-studio form input:not([type=checkbox]),#sh-sound-studio select{max-width:100%;width:100%;min-width:0}
+      #sh-sound-library{max-height:360px;overflow:auto;padding-right:4px!important}
       #sh-sound-studio ul{list-style:none;padding:0;margin:0;display:grid;gap:8px}
       #sh-sound-studio li{padding:10px;border:1px solid var(--line);border-radius:9px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;overflow-wrap:anywhere}
       #sh-sound-studio li>div:first-child{flex:1 1 200px;min-width:0}
@@ -208,7 +289,11 @@
       <div class="sh-sound-actions"><button class="btn danger" type="button" id="sh-sound-stop-all">Stop all native sounds</button><strong id="sh-sound-count">0 active sounds</strong></div>
       <p id="sh-sound-status" role="status" aria-live="polite">Ready. Add your own authorized audio files below.</p>
       <section><h3>Native mixer</h3><div class="sh-sound-mixer"></div></section>
-      <section><h3>Soundboard</h3><p class="muted" id="sh-sound-empty">No sounds loaded yet.</p><ul id="sh-sound-clips"></ul>
+      <section><h3>Built-in Evergarden sounds</h3>
+      <div class="sh-sound-actions"><label>Category <select id="sh-sound-library-category"><option value="all">All categories</option><option value="environment">Environment &amp; weather</option><option value="creatures">Insects &amp; creatures</option><option value="combat">Combat</option><option value="magic">Magic &amp; spells</option><option value="exploration">Exploration</option><option value="christmas">Christmas Caper</option></select></label><label>Find sound <input type="search" id="sh-sound-library-search" placeholder="Search built-in sounds"></label></div>
+      <p id="sh-sound-library-state" role="status" class="muted">Open Sound Studio to load library.</p>
+      <ul id="sh-sound-library" aria-label="Built-in sounds"></ul></section>
+      <section><h3>Custom soundboard</h3><p class="muted" id="sh-sound-empty">No sounds loaded yet.</p><ul id="sh-sound-clips"></ul>
       <details open><summary>Add audio files</summary>
       <p class="muted">Use only audio you own or have permission to play. Files stay in browser memory; reload clears them. Up to 16 clips, 30 MB per file, 128 MB decoded total.</p>
       <form id="sh-sound-import">
@@ -225,6 +310,10 @@
     status = panel.querySelector('#sh-sound-status');
     list = panel.querySelector('#sh-sound-clips');
     count = panel.querySelector('#sh-sound-count');
+    libraryList = panel.querySelector('#sh-sound-library');
+    libraryState = panel.querySelector('#sh-sound-library-state');
+    panel.querySelector('#sh-sound-library-category').addEventListener('change',()=>{if(builtIns.size)renderLibrary();});
+    panel.querySelector('#sh-sound-library-search').addEventListener('input',()=>{if(builtIns.size)renderLibrary();});
     for (const category of categories) {
       const label = el('label', labels[category]);
       const output = el('output', Math.round(volumes[category] * 100) + '%');
@@ -241,7 +330,7 @@
     panel.querySelector('#sh-sound-stop-all').addEventListener('click', stopAll);
     panel.querySelector('#sh-sound-import').addEventListener('submit', event => { event.preventDefault(); addFiles(event.currentTarget); });
     const launch = el('button', '♫ Sound Studio', {id:'sh-sound-launch',type:'button',class:'btn secondary small','aria-haspopup':'dialog','aria-controls':panel.id});
-    launch.addEventListener('click', () => { renderSpotify(getCues); if (!panel.open) panel.showModal(); });
+    launch.addEventListener('click', () => { renderSpotify(getCues); if (!panel.open) panel.showModal(); loadLibrary(); });
     header.append(launch);
     // Do not restart audio on reload, navigation or browser history restoration.
     window.addEventListener('pagehide', () => { stopAll(); });
