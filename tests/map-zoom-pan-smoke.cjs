@@ -160,6 +160,8 @@ async function ready(){for(let i=0;i<60;i++){try{await new Promise((yes,no)=>htt
  await panel.getByRole('button',{name:'Clear / Move'}).click();
  assert.equal(await page.locator('#map-tactical-overlay svg').count(),0);
  const combatBefore=await page.evaluate(()=>JSON.stringify(db.combat));
+ assert.match(await panel.getByLabel('Unplaced combatant').locator('option[value="tact-p2"]').innerText(),/#2 · Matching Mite/);
+ assert.match(await panel.getByLabel('Unplaced combatant').locator('option[value="tact-p3"]').innerText(),/#3 · Matching Mite/);
  await panel.getByLabel('Unplaced combatant').selectOption('tact-p2');
  await panel.getByRole('button',{name:'Place on map'}).click();
  await clickCell(5,5);
@@ -173,6 +175,11 @@ async function ready(){for(let i=0;i<60;i++){try{await new Promise((yes,no)=>htt
  await panel.getByLabel('Creature footprint').selectOption('2');
  const widthRatio=await page.evaluate(id=>{const b=document.getElementById('map-board'),el=[...b.querySelectorAll('.map-token')].find(x=>x.dataset.token===id);return el.getBoundingClientRect().width/(b.clientWidth/mapCols(currentMap()))},placed.id);
  assert(Math.abs(widthRatio-1.7)<.05,'Two-cell token must retain grid-relative scaling');
+ const drag=await page.evaluate(id=>{const b=document.getElementById('map-board'),el=[...b.querySelectorAll('.map-token')].find(x=>x.dataset.token===id),r=el.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2,dx:b.clientWidth/mapCols(currentMap())*2,dy:b.clientHeight/mapRows(currentMap())*3}},placed.id);
+ await page.mouse.move(drag.x,drag.y);await page.mouse.down();await page.mouse.move(drag.x+drag.dx,drag.y+drag.dy,{steps:8});await page.mouse.up();
+ assert.deepEqual(await page.evaluate(id=>{const t=currentMap().tokens.find(t=>t.id===id);return [t.x,t.y]},placed.id),[12,11],'Dragging a two-cell token should preserve its anchor offset');
+ await panel.getByRole('button',{name:'Undo last move'}).click();
+ assert.deepEqual(await page.evaluate(id=>{const t=currentMap().tokens.find(t=>t.id===id);return [t.x,t.y]},placed.id),[10,8]);
  await page.evaluate(id=>{const m=currentMap(),t=m.tokens.find(t=>t.id===id);mapMove(t,mapCols(m)-1,mapRows(m)-1)},placed.id);
  assert.deepEqual(await page.evaluate(id=>{const t=currentMap().tokens.find(t=>t.id===id);return [t.x,t.y]},placed.id),[28,28],'Large creature must remain inside the grid');
  await panel.getByRole('button',{name:'Undo last move'}).click();
