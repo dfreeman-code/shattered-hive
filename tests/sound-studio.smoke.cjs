@@ -96,9 +96,17 @@ function silentWav(){
    assert.ok(!external.some(u=>u.includes('spotify')),'no Spotify auto requests');
    // Built-in catalog is fetched on demand; no audio plays automatically.
    const library=panel.locator('#sh-sound-library');
-   await page.waitForFunction(()=>document.querySelectorAll('#sh-sound-library [data-clip]').length===50);
+   await page.waitForFunction(()=>document.querySelectorAll('#sh-sound-library [data-clip]').length===51);
    await panel.locator('#sh-sound-library-category').selectOption('christmas');
-   assert.equal(await library.locator('[data-clip]').count(),6);
+   assert.equal(await library.locator('[data-clip]').count(),7);
+   await panel.locator('#sh-sound-library-search').fill('gathering bell');
+   assert.equal(await library.locator('[data-clip]').count(),1);
+   assert.equal(await library.getByRole('checkbox',{name:'Loop Starfall Gathering Bell'}).isChecked(),false);
+   await library.getByRole('button',{name:'Play Starfall Gathering Bell'}).click();
+   await page.waitForFunction(()=>document.querySelector('#sh-sound-count').textContent==='1 active sound');
+   assert.equal(await page.evaluate(()=>audioProbe.sources.at(-1).loop),false);
+   await panel.getByRole('button',{name:'Stop all native sounds'}).click();
+   assert.equal(await panel.locator('#sh-sound-count').textContent(),'0 active sounds');
    await panel.locator('#sh-sound-library-search').fill('starlight');
    assert.equal(await library.locator('[data-clip]').count(),1);
    await panel.locator('#sh-sound-library-search').fill('');
@@ -130,7 +138,7 @@ function silentWav(){
    await library.getByRole('button',{name:'Play Arrow flight'}).click();
    await page.waitForFunction(()=>document.querySelector('#sh-sound-status').textContent.includes('Playback unavailable'));
    assert.equal(await panel.locator('#sh-sound-count').textContent(),'0 active sounds');
-   console.log('PASS '+width+'px: 50 built-in catalog entries, search/filter, MP3 decoding, loop and overlap, cancelled pending playback and missing asset handling');
+   console.log('PASS '+width+'px: 51 built-in catalog entries, search/filter, MP3 decoding, loop and overlap, cancelled pending playback and missing asset handling');
    await panel.getByRole('button',{name:'Close',exact:true}).click();
    await page.reload({waitUntil:'domcontentloaded'});
    await launch.click();
