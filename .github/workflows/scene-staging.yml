@@ -42,3 +42,13 @@ jobs:
           node tests/christmas-caper-integrated-maps.cjs
           node tests/map-zoom-pan-smoke.cjs
           node tests/tv-player-display-smoke.cjs
+      - name: Run isolated Cloud Sync 2.1 recovery regression
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/shattered-hive-audit-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:8765/ >/dev/null; then break; fi
+            sleep 0.25
+          done
+          node tests/cloud-sync-2-1.smoke.cjs

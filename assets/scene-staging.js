@@ -256,6 +256,42 @@
   }
   return matches.length>1?{error:'Multiple existing tokens match this creature; review before staging'}:{token:matches[0]};
  }
+ // Tactical placement must reuse a creature already staged by the scene plan.
+ // Resolve only reviewed encounter aliases; never guess which unnumbered mite
+ // belongs to a combatant, auto-link, reveal, move, or delete any token.
+ function tacticalCreature(t){
+  if(t?.kind!=='monster')return null;
+  const key=t.canonicalEncounter;
+  if(Object.hasOwn(OPTIONAL_ENCOUNTERS,key))return {key,group:OPTIONAL_ENCOUNTERS[key].group};
+  return encounterAlias(t.name);
+ }
+ function tacticalCreatureMatches(m,p){
+  const alias=!p?.pcId&&encounterAlias(p?.name);if(!alias)return [];
+  const same=(m?.tokens||[]).filter(t=>tacticalCreature(t)?.group===alias.group);
+  const exact=alias.key?same.filter(t=>tacticalCreature(t).key===alias.key):[];
+  if(exact.length)return exact;
+  // An unnumbered mite is ambiguous, so require explicit selection of an
+  // available same-group token before allowing another creature to be placed.
+  return same.filter(t=>(!alias.key||!tacticalCreature(t).key)&&
+   !(db.combat?.participants||[]).some(q=>q.id===t.combatantId));
+ }
+ function combatPlacementIssue(m,p){
+  const matches=tacticalCreatureMatches(m,p);
+  if(!matches.length)return '';
+  return matches.some(t=>!(db.combat?.participants||[]).some(q=>q.id===t.combatantId))
+   ?'A matching creature is already on this map. Select its existing token and use Link selected token instead.'
+   :'A matching creature is already mapped to a combatant. Review the creature identity before placing another token.';
+ }
+ function combatLinkIssue(m,p,t){
+  const alias=!p?.pcId&&encounterAlias(p?.name);if(!alias||!t)return '';
+  const actual=tacticalCreature(t);
+  if(actual&&(actual.group!==alias.group||(alias.key&&actual.key&&alias.key!==actual.key)))
+   return 'The selected creature does not match this combatant. Choose the correct existing token.';
+  const matches=tacticalCreatureMatches(m,p);
+  if(matches.length&&!matches.some(q=>q.id===t.id))
+   return 'A matching creature exists elsewhere on this map. Select that token to link it.';
+  return '';
+ }
  const records=()=>({pcs:db.pcs||[],npcs:db.npcs||[]});
  function scopes(m){
   const base=[{id:'map',name:'Map default (not a story assignment)'},
@@ -782,6 +818,6 @@
   if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close()}
   else if(e.key.startsWith('Arrow')&& !['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName))e.stopImmediatePropagation();
  },true);
- root.SHStaging={runnerControl,runnerOpen,runnerClose,runnerChoose,runnerToggle,runnerEnemies,runnerSave,runnerApply,runnerEdit,open,close,setScope,switchLayer,switchEncounter,loadSuggested,loadNpcSuggested,loadEncounterSuggested,add,change,remove,rebase,saveLayout,apply,
+ root.SHStaging={combatPlacementIssue,combatLinkIssue,runnerControl,runnerOpen,runnerClose,runnerChoose,runnerToggle,runnerEnemies,runnerSave,runnerApply,runnerEdit,open,close,setScope,switchLayer,switchEncounter,loadSuggested,loadNpcSuggested,loadEncounterSuggested,add,change,remove,rebase,saveLayout,apply,
   control:()=>'<button class="btn secondary small" type="button" onclick="SHStaging.open()">Scene staging</button>'};
 })(window);
