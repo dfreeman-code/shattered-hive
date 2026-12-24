@@ -7,6 +7,7 @@ on:
       - 'assets/sound-studio.js'
       - 'assets/sounds/**'
       - 'tests/sound-studio.smoke.cjs'
+      - 'tests/music-archive.smoke.cjs'
       - '.github/workflows/sound-studio.yml'
   workflow_dispatch:
 permissions:
@@ -29,4 +30,6 @@ jobs:
           python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/hive-http.log 2>&1 &
           for i in {1..30}; do curl -fsS http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
       - name: Test native audio and data isolation
-        run: node tests/sound-studio.smoke.cjs
+        run: |
+          node tests/sound-studio.smoke.cjs
+          node tests/music-archive.smoke.cjs
