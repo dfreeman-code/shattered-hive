@@ -59,6 +59,7 @@
 .merchant-party-purses{display:flex;flex-wrap:wrap;gap:8px}.merchant-map button{display:block;margin:6px 0;width:100%;text-align:left}.merchant-history{max-height:300px;overflow:auto;padding-left:24px}
 .merchant-history li{padding:6px 0}.merchant-sheet ul{margin-bottom:0}
 @media(max-width:880px){.merchant-layout{grid-template-columns:1fr}.merchant-picker{grid-template-columns:1fr}}@media print{.merchant-sheet button{display:none}}
+.turn-assist-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:16px}.turn-assist-grid>div{min-width:0}.turn-assist-grid h4{margin:6px 0 8px}.turn-assist-grid label{display:block;margin:7px 0}.turn-assist-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.turn-assist-fields input{width:100%}.turn-assist-panel .actions{flex-wrap:wrap}.turn-assist-panel .meta{margin:5px 0 10px}.turn-assist-panel .btn{margin-bottom:4px}.turn-assist-movement{color:var(--green);display:block}
 </style><style>.statgrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}.statbox{border:1px solid var(--line);padding:10px;border-radius:10px;text-align:center;background:var(--panel)}.statbox input[type=number]{width:100%;max-width:100px;text-align:center}.statbox strong{display:block;font-size:24px}.statbox .tiny{font-size:11px;display:block}.sheetmetrics{display:flex;gap:12px;flex-wrap:wrap}.sheetmetrics>div{min-width:95px;background:var(--light);padding:12px;border-radius:10px;text-align:center}.sheetmetrics b{font-size:24px;display:block}.sheetmetrics small{display:block;color:var(--muted)}.sheetfields,.slotgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.sheetfields input,.slotgrid input{width:100%}.skillsgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 14px}.skillrow{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);gap:5px;font-size:12px}.skillrow label{display:flex;align-items:center;gap:3px}.skillrow label:last-child{font-size:10px;color:var(--muted)}.skillrow input{width:auto}textarea{min-height:85px}@media(max-width:760px){.statgrid{grid-template-columns:repeat(3,minmax(0,1fr))}.skillsgrid{grid-template-columns:1fr}.sheetfields{grid-template-columns:1fr}}@media print{header,nav,.actions,.btn,.banner{display:none!important}.shell{display:block!important}main{width:100%!important}.card{break-inside:avoid}body{background:white}}.combatgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.combatgrid input{width:100%}.conditiongrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:5px;margin:10px 0}@media(max-width:550px){.combatgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}.music-inline{margin:12px 0;padding:8px 10px;border-radius:8px;background:var(--light);font-size:13px}.music-inline a{color:var(--green);font-weight:600}.card a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}.toolbar select{max-width:220px;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}</style><style>.map-toolbar{display:flex;align-items:end;gap:15px;flex-wrap:wrap}.map-toolbar .field{margin:0}.map-toolbar .field:first-child{flex:1;min-width:220px}.map-toolbar .field:last-child{flex:2}.map-layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:17px;align-items:start}.map-board-wrap{min-width:0}.map-board{position:relative;width:100%;aspect-ratio:20/14;overflow:hidden;border:6px solid #765f44;border-radius:18px;box-shadow:0 9px 32px #24302033;cursor:crosshair;touch-action:none;user-select:none;background:#b9d2aa}.map-board.theme-christmas{background:#b8d6d8}.map-board.theme-puddle{background:#d5e3e7}.map-board.theme-tunnel{background:#725944}.map-board.theme-ornament{background:#f2d8d7}.map-board.theme-log{background:#a08360}.map-board.theme-blank{background:#e8e3d6}.map-backdrop,.map-art,.map-tokens,.map-grid{position:absolute;inset:0;width:100%;height:100%}.map-backdrop{pointer-events:none}.map-grid{pointer-events:none;background-image:linear-gradient(to right,#273d3450 1px,transparent 1px),linear-gradient(to bottom,#273d3450 1px,transparent 1px);background-size:5% 7.142857%;z-index:1}.map-grid.no-grid{display:none}.map-tokens{pointer-events:none;z-index:2}.map-token{pointer-events:auto;touch-action:none;position:absolute;transform:translate(-50%,-50%);width:5%;aspect-ratio:1;min-width:20px;min-height:20px;border-radius:50%;border:2px solid #fff;box-shadow:0 2px 5px #0008;background:#3167ad;color:white;display:flex;align-items:center;justify-content:center;font-size:clamp(12px,1.6vw,22px);padding:0;cursor:grab;z-index:3}.map-token.map-npc{background:#ca8643}.map-token.map-monster{background:#a44c55}.map-token.is-selected{outline:3px solid #ffe277;z-index:5}.map-token:active{cursor:grabbing}.token-symbol{line-height:1}.token-text{position:absolute;left:50%;bottom:calc(100% + 4px);transform:translateX(-50%);font-size:11px;font-weight:700;line-height:1.1;white-space:nowrap;color:white;text-shadow:-1px -1px 2px #14241a,1px 1px 2px #14241a,0 0 4px #14241a;pointer-events:none;max-width:160px;overflow:hidden;text-overflow:ellipsis}.map-sidebar{display:grid;gap:12px}.map-sidebar .card{padding:14px}.map-roster-list{display:grid;gap:5px;max-height:210px;overflow:auto}.map-roster-item{background:#edf1e5;border:1px solid #d5dec8;text-align:left;border-radius:7px;padding:8px 9px;display:flex;align-items:center;gap:8px;font-size:13px}.map-roster-item.active{border-color:#426c4b;background:#dce9d6}.map-roster-item small{margin-left:auto;color:#6a796a}.map-sidebar .formgrid{grid-template-columns:1fr}.map-log{max-height:135px;overflow:auto}@media(max-width:1040px){.map-layout{grid-template-columns:1fr}.map-sidebar{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}}@media(max-width:650px){.map-token{border-width:1px}.token-text{font-size:9px;max-width:78px}.map-toolbar .field{width:100%}}
 </style><style>
 /* v8 map upgrades */
@@ -2551,9 +2552,7 @@ function assistedCombatConfirm(){
  const party=includePCs?db.pcs.filter(p=>!['Retired','Deceased','Away'].includes(p.status||'')):[];
  const maxParty=party.filter((p,i,a)=>p.id&&a.findIndex(q=>q.id===p.id)===i);
  for(const p of maxParty){
-  const sh=p.sheet||{},maxHp=Number(sh.maxHp??p.maxHp??p.hp??10);
-  next.participants.push({id:uid(),pcId:p.id,name:p.name,kind:'PC',init:0,
-    hp:Number(sh.currentHp??p.hp??maxHp),maxHp,ac:Number(sh.ac??p.ac??10),conditions:[],notes:''});
+  next.participants.push(combatNewPC(p));
  }
  for(let i=0;i<count;i++)next.participants.push({...clone(preset),id:uid(),
   name:count===1?preset.name:preset.name+' '+(i+1),maxHp:preset.hp,init:0,conditions:[],notes:'Initiative modifier '+(preset.init>=0?'+':'')+preset.init+' (not rolled). Draft homebrew preset; DM verifies stats.'});
@@ -3797,19 +3796,137 @@ function christmasCombatPreset(key){
  const size=christmasActivePartySize();
  return {...preset,hp:size===6?32:size===3?18:26};
 }
+
+// Guarded DM-only assistant. No new sheet or ledger is created merely by viewing.
+let turnAssistDraft=null;
+function turnAssistNumber(v){return v===null||v===undefined||String(v).trim()===''||!Number.isFinite(Number(v))?null:Number(v)}
+function turnAssistSheet(pc){return pc&&(db.sheets?.[pc.id]||pc.sheet)||null}
+function turnAssistPC(p){return p?.pcId?db.pcs.find(x=>x.id===p.pcId):null}
+function combatNewPC(pc){
+ const sh=turnAssistSheet(pc)||{},max=Math.max(1,turnAssistNumber(sh.maxHp??pc.maxHp??pc.hp)??10);
+ return {id:uid(),pcId:pc.id,name:pc.name,kind:'PC',init:0,hp:Math.max(0,Math.min(max,turnAssistNumber(sh.currentHp??pc.hp)??max)),maxHp:max,ac:Math.max(0,turnAssistNumber(sh.ac??pc.ac)??10),conditions:[],notes:''};
+}
+function turnAssistCurrent(c=db.combat){return c?.active&&Number.isInteger(c.round)&&c.round>=1&&Array.isArray(c.participants)?c.participants[c.turn]||null:null}
+function turnAssistState(c){const a=c?.turnAssistant;return a?.version===1&&Array.isArray(a.turns)&&a.turns.every(r=>r&&typeof r.participantId==='string'&&Number.isInteger(r.round)&&r.round>=0&&Number.isFinite(r.moved)&&r.moved>=0&&typeof r.action==='boolean'&&typeof r.bonus==='boolean'&&typeof r.reaction==='boolean'&&(r.speedOverride===undefined||Number.isFinite(r.speedOverride)&&r.speedOverride>=0))?a:null}
+function turnAssistWritable(c){return !Object.hasOwn(c,'turnAssistant')||!!turnAssistState(c)}
+function turnAssistRecord(c,p,round=c.round){return turnAssistState(c)?.turns.find(r=>r.participantId===p.id&&r.round===round)||{participantId:p.id,round,moved:0,action:false,bonus:false,reaction:false}}
+function turnAssistCopy(c){return turnAssistWritable(c)?clone(turnAssistState(c)||{version:1,trackMapMoves:false,turns:[]}):null}
+function turnAssistWrite(a,r){const i=a.turns.findIndex(q=>q.participantId===r.participantId&&q.round===r.round);if(i<0)a.turns.push(r);else a.turns[i]=r}
+function turnAssistCommit(c,a,message){
+ if(!a)return;const before=c.turnAssistant,had=Object.hasOwn(c,'turnAssistant'),history=clone(c.history);
+ c.turnAssistant=a;if(message)combatLog(message);
+ if(!save()){if(had)c.turnAssistant=before;else delete c.turnAssistant;c.history=history;return false}
+ render();return true;
+}
+function turnAssistSpeed(p,r){const n=turnAssistNumber(r.speedOverride??turnAssistSheet(turnAssistPC(p))?.speed);return n!==null&&n>=0?n:null}
+function turnAssistRemaining(p,r){const speed=turnAssistSpeed(p,r);return speed===null?r.moved+' ft used · allowance not recorded':r.moved+' / '+speed+' ft used · '+Math.max(0,speed-r.moved)+' ft remaining'+(r.moved>speed?' ('+(r.moved-speed)+' ft over)':'')}
+function turnAssistSetField(key,value){
+ const c=db.combat,p=turnAssistCurrent(c);if(!p)return;
+ const a=turnAssistCopy(c);if(!a)return;const r={...turnAssistRecord(c,p)};
+ if(key==='action'||key==='bonus')r[key]=value===true;
+ else if(key==='moved'||key==='speedOverride'){
+  if(key==='speedOverride'&&String(value).trim()==='')delete r.speedOverride;
+  else{const n=turnAssistNumber(value);if(n===null||!Number.isInteger(n)||n<0||n>10000){render();return}r[key]=n}
+ }else return;
+ turnAssistWrite(a,r);turnAssistCommit(c,a,p.name+' — '+({action:'action '+(r.action?'used':'available'),bonus:'bonus action '+(r.bonus?'used':'available'),moved:'movement set to '+r.moved+' ft',speedOverride:'movement allowance '+(r.speedOverride===undefined?'from sheet':r.speedOverride+' ft')}[key]));
+}
+function turnAssistTrackMap(value){const c=db.combat;if(!turnAssistCurrent(c))return;const a=turnAssistCopy(c);if(!a)return;a.trackMapMoves=value===true;turnAssistCommit(c,a)}
+// Reactions reset at the beginning of the reacting creature's own turn, not the round boundary.
+function turnAssistReactionRound(c,p){return c.participants.indexOf(p)>c.turn?c.round-1:c.round}
+function turnAssistSetReaction(id,value){
+ const c=db.combat,p=turnAssistCurrent(c)&&c.participants.find(q=>q.id===id);if(!p)return;
+ const a=turnAssistCopy(c);if(!a)return;const r={...turnAssistRecord(c,p,turnAssistReactionRound(c,p)),reaction:value===true};
+ turnAssistWrite(a,r);turnAssistCommit(c,a,p.name+' — reaction '+(r.reaction?'used':'available'));
+}
+function turnAssistDraftFor(c,p){
+ if(!turnAssistDraft||turnAssistDraft.combat!==c||turnAssistDraft.round!==c.round||turnAssistDraft.id!==p.id)turnAssistDraft={combat:c,round:c.round,id:p.id,target:'',roll:'',bonus:'0',damage:'',reactionTarget:p.id};
+ return turnAssistDraft;
+}
+function turnAssistDraftSet(key,value){
+ const c=db.combat,p=turnAssistCurrent(c);if(!p)return;const d=turnAssistDraftFor(c,p);
+ if(['target','roll','bonus','damage','reactionTarget'].includes(key)){d[key]=String(value);if(key==='target'||key==='reactionTarget'){render();return}if(key==='roll'||key==='bonus'){const a=turnAssistAttackData(c,p),result=document.querySelector('.turn-assist-result'),button=document.querySelector('[data-turn-attack-record]');if(result)result.textContent=a?a.roll+' '+signed(a.bonus)+' = '+a.total+' vs AC '+a.ac+' · '+a.verdict:'Enter a target, d20 result and modifier.';if(button)button.disabled=!a}}
+}
+function turnAssistRoll(){const c=db.combat,p=turnAssistCurrent(c);if(!p)return;let n;const a=new Uint32Array(1);do{crypto.getRandomValues(a);n=a[0]}while(n>=4294967280);turnAssistDraftFor(c,p).roll=String(n%20+1);render()}
+function turnAssistAttackData(c,p){
+ const d=turnAssistDraftFor(c,p),t=c.participants.find(x=>x.id===d.target&&x.id!==p.id),roll=turnAssistNumber(d.roll),bonus=turnAssistNumber(d.bonus),ac=turnAssistNumber(t?.ac);
+ if(!t||roll===null||!Number.isInteger(roll)||roll<1||roll>20||bonus===null||!Number.isInteger(bonus)||Math.abs(bonus)>100||ac===null)return null;
+ const total=roll+bonus,verdict=roll===1?'Natural 1 — miss':roll===20?'Natural 20 — review critical damage':total>=ac?'Meets listed AC':'Below listed AC';
+ return {t,roll,bonus,ac,total,verdict};
+}
+function turnAssistSpellBonus(pc,sh){const score=turnAssistNumber(sh?.scores?.[sh?.spellAbility]),level=turnAssistNumber(pc?.level);return ['STR','DEX','CON','INT','WIS','CHA'].includes(sh?.spellAbility)&&score!==null&&score>=1&&score<=30&&level!==null&&level>=1&&level<=20?modifier(score)+proficiency(level):null}
+function turnAssistUseSpellBonus(){const c=db.combat,p=turnAssistCurrent(c);if(!p)return;const pc=turnAssistPC(p),n=turnAssistSpellBonus(pc,turnAssistSheet(pc));if(n!==null){turnAssistDraftSet('bonus',n);render()}}
+function turnAssistRecordAttack(){
+ const c=db.combat,p=turnAssistCurrent(c),a=p&&turnAssistAttackData(c,p);if(!a)return;
+ const history=clone(c.history);combatLog(p.name+' attack vs '+a.t.name+': '+a.roll+' '+signed(a.bonus)+' = '+a.total+' vs AC '+a.ac+' ('+a.verdict+'; DM review)');
+ if(!save()){c.history=history;return}turnAssistDraftFor(c,p).roll='';render();
+}
+function turnAssistApplyDamage(){
+ const c=db.combat,p=turnAssistCurrent(c);if(!p)return;const d=turnAssistDraftFor(c,p),target=c.participants.find(x=>x.id===d.target&&x.id!==p.id),n=turnAssistNumber(d.damage);
+ if(!target||n===null||!Number.isInteger(n)||n<=0||n>10000)return;
+ if(!confirm('Apply '+n+' final damage to '+target.name+' in the combat tracker? HP '+target.hp+' → '+Math.max(0,target.hp-n)+'. Character sheet HP stays unchanged.'))return;
+ if(combatDamage(target.id,n)){d.damage='';render()}
+}
+function turnAssistSlotEntries(pc){const slots=db.sheets?.[pc?.id]?.spellSlots;return slots&&typeof slots==='object'&&!Array.isArray(slots)?Object.entries(slots).filter(([l,n])=>/^[1-9]$/.test(l)&&turnAssistNumber(n)!==null&&Number.isInteger(Number(n))&&Number(n)>=0).sort((a,b)=>Number(a[0])-Number(b[0])):[]}
+function turnAssistSpendSlot(level,expected){
+ const c=db.combat,p=turnAssistCurrent(c),pc=turnAssistPC(p),sh=db.sheets?.[pc?.id],entry=turnAssistSlotEntries(pc).find(([l])=>l===String(level));
+ if(!entry||Number(entry[1])!==expected||expected<1||!confirm('Spend one level '+level+' spell slot on '+pc.name+'? '+expected+' → '+(expected-1)+' available. This updates the saved character sheet.'))return;
+ const old=sh.spellSlots[level],history=clone(c.history);sh.spellSlots[level]=expected-1;combatLog(pc.name+' spent one level '+level+' spell slot ('+(expected-1)+' remaining)');
+ if(!save()){sh.spellSlots[level]=old;c.history=history;return}render();
+}
+function turnAssistOpenSheet(){const p=turnAssistCurrent(),pc=turnAssistPC(p);if(pc){selectedSheetPC=pc.id;goto('sheet')}}
+function turnAssistReminders(p,pc,sh){
+ const text=[sh?.features,sh?.speciesNotes,sh?.spellPrepared,p.notes,sh?.conditions,...(Array.isArray(p.conditions)?p.conditions:[])].join(' ');
+ const out=[];for(const name of ['Sneak Attack','Cunning Action','Second Wind','Action Surge','Hunter’s Mark',"Hunter's Mark",'Divine Smite','Lay on Hands','Weapon Mastery','Concentration','Reaction','Grappled','Restrained','Prone','Stunned','Unconscious'])if(text.toLowerCase().includes(name.toLowerCase()))out.push(name);
+ return [...new Set(out)];
+}
+function turnAssistPanel(c){
+ const p=turnAssistCurrent(c);if(!p)return '<section class="card section turn-assist-panel"><h3>Assisted turn</h3><p class="muted">Start initiative to track movement, actions and reactions.</p></section>';
+ if(!turnAssistWritable(c))return '<section class="card section turn-assist-panel"><h3>Assisted turn</h3><p class="muted">Unrecognized assistant data. Existing encounter is preserved; assistant edits are disabled.</p></section>';
+ const r=turnAssistRecord(c,p),pc=turnAssistPC(p),sh=turnAssistSheet(pc),d=turnAssistDraftFor(c,p),a=turnAssistAttackData(c,p),reactionTarget=c.participants.find(x=>x.id===d.reactionTarget)||p,rr=turnAssistRecord(c,reactionTarget,turnAssistReactionRound(c,reactionTarget)),slots=turnAssistSlotEntries(pc),spellBonus=turnAssistSpellBonus(pc,sh),reminders=turnAssistReminders(p,pc,sh);
+ const checked=v=>v?' checked':'',options=(items,selected)=>items.map(q=>'<option value="'+esc(q.id)+'"'+(q.id===selected?' selected':'')+'>'+esc(q.name)+'</option>').join('');
+ const number=(label,value,handler,min,max)=>'<label>'+label+'<input type="number" aria-label="'+label+'" min="'+min+'" max="'+max+'" value="'+esc(value)+'" onchange="'+handler+'"></label>';
+ return '<section class="card section turn-assist-panel" aria-label="Assisted combat turn"><div class="headrow"><div><h3>Assisted turn · '+esc(p.name)+'</h3><p class="muted">Round '+c.round+' · DM controls only</p></div><button class="btn" onclick="combatNext()">End turn →</button></div>'+
+ '<div class="turn-assist-grid"><div><h4>Movement &amp; actions</h4><strong class="turn-assist-movement">'+esc(turnAssistRemaining(p,r))+'</strong>'+
+ '<div class="turn-assist-fields">'+number('Movement used',r.moved,'turnAssistSetField(&quot;moved&quot;,this.value)',0,10000)+number('Allowance override',r.speedOverride??'','turnAssistSetField(&quot;speedOverride&quot;,this.value)',0,10000)+'</div>'+
+ '<p class="meta">Allowance uses the saved sheet. Override for Dash, conditions or other table rulings; blank restores sheet speed.</p>'+
+ '<label><input type="checkbox"'+checked(r.action)+' onchange="turnAssistSetField(&quot;action&quot;,this.checked)"> Action used</label> <label><input type="checkbox"'+checked(r.bonus)+' onchange="turnAssistSetField(&quot;bonus&quot;,this.checked)"> Bonus action used</label>'+
+ '<label><input type="checkbox"'+checked(turnAssistState(c)?.trackMapMoves)+' onchange="turnAssistTrackMap(this.checked)"> Track active map moves</label><p class="meta">Optional: 5 ft per square, including diagonal steps; not terrain or path cost. Correct manually as needed.</p>'+
+ '<label>Reaction combatant<select aria-label="Reaction combatant" onchange="turnAssistDraftSet(&quot;reactionTarget&quot;,this.value)">'+options(c.participants,reactionTarget.id)+'</select></label><label><input type="checkbox"'+checked(rr.reaction)+' onchange="turnAssistSetReaction(turnAssistDraft.reactionTarget,this.checked)"> Reaction used</label>'+
+ '</div><div><h4>Attack &amp; damage</h4><label>Attack target<select aria-label="Attack target" onchange="turnAssistDraftSet(&quot;target&quot;,this.value)"><option value="">Choose target…</option>'+options(c.participants.filter(q=>q.id!==p.id),d.target)+'</select></label>'+
+ '<div class="turn-assist-fields">'+number('d20 result',d.roll,'turnAssistDraftSet(&quot;roll&quot;,this.value)',1,20)+number('Attack modifier',d.bonus,'turnAssistDraftSet(&quot;bonus&quot;,this.value)',-100,100)+'</div>'+
+ '<div class="actions"><button class="btn small secondary" onclick="turnAssistRoll()">Roll d20</button>'+(spellBonus===null?'':'<button class="btn small secondary" onclick="turnAssistUseSpellBonus()">Base spell modifier '+signed(spellBonus)+'</button>')+'</div>'+
+ '<p class="turn-assist-result" role="status">'+(a?esc(a.roll+' '+signed(a.bonus)+' = '+a.total+' vs AC '+a.ac+' · '+a.verdict):'Enter a target, d20 result and modifier.')+'</p>'+
+ '<button class="btn small secondary" data-turn-attack-record onclick="turnAssistRecordAttack()"'+(a?'':' disabled')+'>Record attack roll</button>'+
+ number('Final damage',d.damage,'turnAssistDraftSet(&quot;damage&quot;,this.value)',1,10000)+'<button class="btn small secondary" onclick="turnAssistApplyDamage()"'+(c.participants.some(q=>q.id===d.target&&q.id!==p.id)?'':' disabled')+'>Confirm damage</button><p class="meta">DM resolves hit, critical, resistance and damage. No automatic action, HP or slot spending.</p>'+
+ (sh?.attacks?'<details><summary>Saved attacks</summary><p>'+esc(sh.attacks)+'</p></details>':'')+'</div>'+
+ '<div><h4>Spell slots &amp; reminders</h4>'+(slots.length?slots.map(([l,n])=>'<button class="btn small secondary" onclick="turnAssistSpendSlot('+Number(l)+','+Number(n)+')"'+(Number(n)>0?'':' disabled')+'>Spend level '+l+' slot ('+Number(n)+' left)</button>').join(' '):'<p class="muted">No saved spell slots available.</p>')+
+ (pc?'<p class="meta">Spending updates the saved sheet only after confirmation. Rest and special resources are managed manually.</p><button class="btn small secondary" onclick="turnAssistOpenSheet()">Open character sheet</button>':'')+
+ (reminders.length?'<p><b>Review eligibility:</b> '+esc(reminders.join(' · '))+'</p>':'<p class="meta">Check conditions, class features and applicable reactions before ending the turn.</p>')+'</div></div></section>';
+}
+// Returns a ledger change owned by the same map move transaction; no independent save.
+function turnAssistMapMove(t,m,x,y,options){
+ const c=db.combat,p=turnAssistCurrent(c),a=turnAssistState(c);
+ if(options?.relocation||!mapTacticalDm()||!p||!a?.trackMapMoves||!mapTacticalParticipantToken(p,t,m))return null;
+ const n=5*Math.max(Math.abs(x-t.x),Math.abs(y-t.y));if(!Number.isFinite(n)||n<=0)return null;
+ const next=turnAssistCopy(c),r={...turnAssistRecord(c,p)};r.moved+=n;turnAssistWrite(next,r);
+ return {before:c.turnAssistant,next,round:c.round,participantId:p.id};
+}
+function turnAssistUndoValid(u){const d=u?.assistantDelta;if(!d)return true;const c=db.combat,p=turnAssistCurrent(c);return p?.id===d.participantId&&c.round===d.round&&JSON.stringify(c.turnAssistant)===d.after}
+function turnAssistMapSummary(){const c=db.combat,p=turnAssistCurrent(c);return p&&turnAssistState(c)?.trackMapMoves?'<p class="turn-assist-map-summary">'+esc(p.name+' · '+turnAssistRemaining(p,turnAssistRecord(c,p)))+'</p>':''}
+
 function combatLog(message){let c=combatState();c.history.unshift({id:uid(),time:new Date().toLocaleString(),round:c.round,text:message});c.history=c.history.slice(0,250)}
-function combatAddPC(id){let pc=db.pcs.find(x=>x.id===id);if(!pc)return;let sh=pc.sheet||{},hp=Number(sh.maxHp??pc.maxHp??pc.hp??10),current=Number(sh.currentHp??pc.hp??hp);combatState().participants.push({id:uid(),pcId:pc.id,name:pc.name,kind:'PC',init:0,hp:current,maxHp:hp,ac:Number(sh.ac??pc.ac??10),conditions:[],notes:''});combatLog('Added '+pc.name);save();render()}
+function combatAddPC(id){let pc=db.pcs.find(x=>x.id===id);if(!pc)return;if(combatState().participants.some(x=>x.pcId===id))return;combatState().participants.push(combatNewPC(pc));combatLog('Added '+pc.name);save();render()}
 function combatAddPreset(key){let p=christmasCombatPreset(key);if(!p)return;combatState().participants.push({...p,id:uid(),maxHp:p.hp,conditions:[],notes:''});combatLog('Added '+p.name);save();render()}
 function combatAddCustom(){let n=prompt('Combatant name');if(!n||!n.trim())return;let hp=Number(prompt('Maximum HP','10'));if(!Number.isFinite(hp)||hp<1)return alert('Enter a valid positive HP value.');let ac=Number(prompt('Armor Class','12'));if(!Number.isFinite(ac)||ac<0)return;combatState().participants.push({id:uid(),name:n.trim(),kind:'Enemy',hp,maxHp:hp,ac,init:0,conditions:[],notes:''});combatLog('Added '+n.trim());save();render()}
 function combatUpdate(id,key,value){let x=combatState().participants.find(p=>p.id===id);if(!x)return;if(['init','hp','maxHp','ac'].includes(key)){value=Number(value);if(!Number.isFinite(value))return;if(key==='maxHp'&&value<1)return;if(key==='hp')value=Math.max(0,Math.min(value,x.maxHp));if(key==='ac'&&value<0)return}x[key]=value;if(key==='maxHp')x.hp=Math.max(0,Math.min(Number(x.hp)||0,value));save();render()}
-function combatDamage(id,amount){let c=combatState(),x=c.participants.find(p=>p.id===id);if(!x)return;let before=x.hp;x.hp=Math.min(x.maxHp,Math.max(0,x.hp-amount));combatLog(x.name+(amount>=0?' took '+amount+' damage':' healed '+(-amount)+' HP')+' ('+before+' → '+x.hp+')');save();render()}
+function combatDamage(id,amount){let c=combatState(),x=c.participants.find(p=>p.id===id);if(!x||!Number.isFinite(amount))return false;let before=x.hp,history=clone(c.history);x.hp=Math.min(x.maxHp,Math.max(0,x.hp-amount));combatLog(x.name+(amount>=0?' took '+amount+' damage':' healed '+(-amount)+' HP')+' ('+before+' → '+x.hp+')');if(!save()){x.hp=before;c.history=history;return false}render();return true}
 function combatCustomHP(id,heal){let n=Number(prompt(heal?'Heal how many HP?':'Deal how many damage?','5'));if(!Number.isFinite(n)||n<0)return;combatDamage(id,heal?-n:n)}
 function combatToggleCondition(id,condition){let x=combatState().participants.find(p=>p.id===id);if(!x)return;x.conditions=x.conditions||[];let had=x.conditions.includes(condition);x.conditions=had?x.conditions.filter(y=>y!==condition):[...x.conditions,condition];combatLog(x.name+(had?' lost ':' gained ')+condition);save();render()}
-function combatRemove(id){let c=combatState(),idx=c.participants.findIndex(x=>x.id===id);if(idx<0)return;if(!confirm('Remove '+c.participants[idx].name+' from this combat?'))return;combatLog('Removed '+c.participants[idx].name);c.participants.splice(idx,1);if(c.turn>=c.participants.length)c.turn=0;save();render()}
-function combatSort(){let c=combatState();c.participants.sort((a,b)=>Number(b.init)-Number(a.init)||a.name.localeCompare(b.name));c.round=1;c.turn=0;c.active=true;combatLog('Combat started — initiative order set');save();render()}
-function combatNext(){let c=combatState();if(!c.participants.length)return;if(!c.active){c.active=true;c.round=1;c.turn=0}else{c.turn++;if(c.turn>=c.participants.length){c.turn=0;c.round++}}combatLog('Turn: '+c.participants[c.turn].name+' (round '+c.round+')');save();render()}
-function combatPrevious(){let c=combatState();if(!c.participants.length)return;if(c.turn===0){if(c.round>1){c.round--;c.turn=c.participants.length-1}}else c.turn--;save();render()}
-function combatFinish(){let c=combatState();if(!confirm('Archive this encounter and clear current combatants?'))return;let summary=c.name+' — '+c.round+' rounds; '+c.participants.length+' combatants';db.encounters.push({id:uid(),name:c.name,location:db.campaign.location,status:'Completed',level:'',description:summary+'\n'+c.history.slice().reverse().map(h=>'Round '+h.round+': '+h.text).join('\n')});c.history.unshift({id:uid(),time:new Date().toLocaleString(),round:c.round,text:'ARCHIVED: '+summary});c.participants=[];c.round=1;c.turn=0;c.active=false;save();render();toast('Encounter archived in Encounters')}
+function combatRemove(id){let c=combatState(),idx=c.participants.findIndex(x=>x.id===id);if(idx<0)return;if(!confirm('Remove '+c.participants[idx].name+' from this combat?'))return;const before=clone(c);combatLog('Removed '+c.participants[idx].name);c.participants.splice(idx,1);if(!c.participants.length){c.turn=0;c.active=false}else if(idx<c.turn)c.turn--;else if(c.turn>=c.participants.length){c.turn=0;if(c.active)c.round++}if(!save()){db.combat=before;return}turnAssistDraft=null;render()}
+function combatSort(){let c=combatState();if(!c.participants.length||!turnAssistWritable(c))return;const a=turnAssistState(c);if(a?.turns.length&&!confirm('Restart initiative and clear recorded turn usage? HP and spent slots will NOT be restored.'))return;const before=clone(c);if(a)c.turnAssistant={version:1,trackMapMoves:a.trackMapMoves,turns:[]};c.participants.sort((a,b)=>Number(b.init)-Number(a.init)||a.name.localeCompare(b.name));c.round=1;c.turn=0;c.active=true;combatLog('Combat started — initiative order set');if(!save()){db.combat=before;return}turnAssistDraft=null;render()}
+function combatNext(){let c=combatState();if(!c.participants.length)return;const before=clone(c);if(!c.active){c.active=true;c.round=1;c.turn=0}else{c.turn++;if(c.turn>=c.participants.length){c.turn=0;c.round++}}combatLog('Turn: '+c.participants[c.turn].name+' (round '+c.round+')');if(!save()){db.combat=before;return}turnAssistDraft=null;render()}
+function combatPrevious(){let c=combatState();if(!c.participants.length)return;const before=clone(c);if(c.turn===0){if(c.round>1){c.round--;c.turn=c.participants.length-1}}else c.turn--;if(!save()){db.combat=before;return}turnAssistDraft=null;render()}
+function combatFinish(){let c=combatState();if(!turnAssistWritable(c)||!confirm('Archive this encounter and clear current combatants?'))return;const before=clone(c),encounters=clone(db.encounters);let summary=c.name+' — '+c.round+' rounds; '+c.participants.length+' combatants';db.encounters.push({id:uid(),name:c.name,location:db.campaign.location,status:'Completed',level:'',description:summary+'\n'+c.history.slice().reverse().map(h=>'Round '+h.round+': '+h.text).join('\n')+(turnAssistState(c)?.turns.length?'\nTurn usage (DM record):\n'+turnAssistState(c).turns.map(r=>'Round '+r.round+' — '+(c.participants.find(p=>p.id===r.participantId)?.name||'Removed combatant')+': '+r.moved+' ft, action '+(r.action?'used':'available')+', bonus '+(r.bonus?'used':'available')+', reaction '+(r.reaction?'used':'available')).join('\n'):'')});c.history.unshift({id:uid(),time:new Date().toLocaleString(),round:c.round,text:'ARCHIVED: '+summary});c.participants=[];c.round=1;c.turn=0;c.active=false;delete c.turnAssistant;if(!save()){db.combat=before;db.encounters=encounters;return}turnAssistDraft=null;render();toast('Encounter archived in Encounters')}
 function combatClearHistory(){if(!confirm('Clear combat log?'))return;combatState().history=[];save();render()}
 
 // Initiative TV sharing is an ephemeral DM-only preference, OFF after every reload.
@@ -3849,6 +3966,7 @@ function combatInitiativeStrip(c){
 function combatPage(){let c=combatState(), pcs=db.pcs.filter(p=>!c.participants.some(x=>x.pcId===p.id));return `<div class="headrow"><div><h2>⚔ DM Combat Tracker</h2><p class="muted">Initiative, HP, conditions, rounds and encounter history · All changes saved with your campaign.</p></div><button class="btn secondary" onclick="goto('encounters')">Encounter Library</button><button class="btn secondary" onclick="goto('music');musicShow('Encounter')">♫ Encounter Music</button></div>
 <div class="card section"><div class="headrow"><label style="flex:1">Encounter name<input value="${esc(c.name)}" onchange="combatState().name=this.value;save()" aria-label="Encounter name"></label><div><b>Round ${c.round}</b> · ${c.active?'In progress':'Ready'}</div></div><div class="actions" style="flex-wrap:wrap"><button class="btn" onclick="combatSort()">Roll manually, then start / sort</button><button class="btn secondary" onclick="combatPrevious()">← Previous</button><button class="btn" onclick="combatNext()">Next turn →</button><button class="btn secondary" onclick="combatFinish()">Finish & archive</button></div><p class="meta">Homebrew presets are optional and for test/prep only. Before live combat, add the six existing PCs using the character selector. Enter each combatant’s initiative roll below, then select Start / Sort. Ties are sorted alphabetically; adjust rolls or turn order manually if needed. HP and conditions do not automatically sync back to player character sheets.</p></div>
 <div class="card section combat-initiative-panel" aria-label="Initiative turn order"><div class="headrow"><div><h3>Initiative order</h3><p class="muted">Current turn and order update with the existing combat buttons. Changes to initiative rolls require Start / Sort again; this restarts the encounter.</p></div><label class="combat-initiative-share"><input id="combat-share-tv" type="checkbox" ${combatInitiativeTvVisible?'checked':''} onchange="combatInitiativeSetTvVisible(this.checked)"> Show initiative on TV when the map is shared</label></div><p class="muted">TV sharing starts OFF each reload. The TV sees only turn order, hero names and generic Opponent labels—not DM notes, initiative totals, hit points or hidden enemy names. TV sharing also needs an active encounter and an already-shared map.</p>${combatInitiativeStrip(c)}</div>
+${turnAssistPanel(c)}
 <div class="card section"><h3>Add combatants</h3><div class="actions" style="flex-wrap:wrap"><select id="combatPcSelect" aria-label="Select PC"><option value="">Select player character…</option>${pcs.map(p=>`<option value="${esc(p.id)}">${esc(p.name)} (${esc(p.class||'PC')})</option>`).join('')}</select><button class="btn secondary" onclick="combatAddPC(document.getElementById('combatPcSelect').value)">+ Add PC</button><select id="combatPresetSelect" aria-label="Select enemy"><option value="mite">Snow-Tuft Mite (draft)</option><option value="guardian">Hollowroot Guardian (draft)</option><option value="ribbon">Ribbon Snare Wisp (optional draft)</option></select><button class="btn secondary" onclick="combatAddPreset(document.getElementById('combatPresetSelect').value)">+ Add enemy</button><button class="btn secondary" onclick="combatAddCustom()">+ Custom combatant</button></div></div>
 <div class="section">${c.participants.length?c.participants.map((x,i)=>`<div class="card" style="margin-bottom:10px;${c.active&&i===c.turn?'border:2px solid var(--green);':''}"><div class="headrow"><h3 style="margin:0">${c.active&&i===c.turn?'➤ ':''}${esc(x.name)} <span class="pill">${esc(x.kind)}</span></h3><button class="link" onclick="combatRemove('${x.id}')">Remove</button></div><div class="combatgrid"><label>Initiative<input type="number" value="${esc(x.init)}" onchange="combatUpdate('${x.id}','init',this.value)"></label><label>HP<input type="number" value="${esc(x.hp)}" onchange="combatUpdate('${x.id}','hp',this.value)"></label><label>Max HP<input type="number" min="1" value="${esc(x.maxHp)}" onchange="combatUpdate('${x.id}','maxHp',this.value)"></label><label>AC<input type="number" value="${esc(x.ac)}" onchange="combatUpdate('${x.id}','ac',this.value)"></label></div><div class="actions" style="flex-wrap:wrap;margin-top:8px"><button class="btn secondary" onclick="combatDamage('${x.id}',1)">−1 HP</button><button class="btn secondary" onclick="combatDamage('${x.id}',5)">−5 HP</button><button class="btn secondary" onclick="combatCustomHP('${x.id}',false)">Damage…</button><button class="btn secondary" onclick="combatCustomHP('${x.id}',true)">Heal…</button></div><details style="margin-top:9px"><summary>Conditions (${(x.conditions||[]).length})</summary><div class="conditiongrid">${combatConditions.map(cond=>`<label><input type="checkbox" ${(x.conditions||[]).includes(cond)?'checked':''} onchange="combatToggleCondition('${x.id}','${cond}')"> ${cond}</label>`).join('')}</div></details><label>Combat notes<input value="${esc(x.notes||'')}" onchange="combatUpdate('${x.id}','notes',this.value)" placeholder="Concentration, resistances, tactics…"></label></div>`).join(''):'<div class="empty">No combatants yet. Add player characters or enemies above to begin.</div>'}</div>
 <div class="card section"><div class="headrow"><h3>Combat history</h3><button class="btn secondary" onclick="combatClearHistory()">Clear log</button></div>${c.history.length?c.history.slice(0,80).map(h=>`<div class="item"><small>Round ${esc(h.round)} · ${esc(h.time)}</small> — ${esc(h.text)}</div>`).join(''):'<p class="muted">Damage, healing, conditions and turns will appear here.</p>'}</div>`}
@@ -4719,17 +4837,17 @@ function mapTacticalPlace(p,x,y){
 function mapTacticalUndoValid(){
  const u=mapTacticalUndoState;if(!u||!mapTacticalDm())return false;
  const m=currentMap(),ms=mapState();
- return u.scene===m.id&&u.afterMap===JSON.stringify(m)&&u.afterHistory===JSON.stringify(ms.history);
+ return u.scene===m.id&&u.afterMap===JSON.stringify(m)&&u.afterHistory===JSON.stringify(ms.history)&&turnAssistUndoValid(u);
 }
 function mapTacticalUndo(){
  if(!mapTacticalUndoValid()){mapTacticalMessage='Undo is unavailable: the map or movement history has changed.';mapTacticalRefresh();return}
  const u=mapTacticalUndoState,m=currentMap(),ms=mapState(),t=m.tokens.find(t=>t.id===u.id);
- if(!t||!confirm('Undo the last token move and its fog revelation?'))return;
- const after={x:t.x,y:t.y,hadFog:Object.hasOwn(m,'revealed'),fog:m.revealed,history:ms.history};
+ if(!t||!confirm('Undo the last token move and its fog revelation'+(u.assistantDelta?' and recorded movement':'')+'?'))return;
+ const after={x:t.x,y:t.y,hadFog:Object.hasOwn(m,'revealed'),fog:m.revealed,history:ms.history,assistant:db.combat?.turnAssistant};
  t.x=u.x;t.y=u.y;
  if(u.hadFog)m.revealed=u.fog;else delete m.revealed;
- ms.history=u.history;
- if(!save()){t.x=after.x;t.y=after.y;if(after.hadFog)m.revealed=after.fog;else delete m.revealed;ms.history=after.history;mapTacticalRefresh();return}
+ ms.history=u.history;if(u.assistantDelta)db.combat.turnAssistant=u.assistantDelta.before;
+ if(!save()){t.x=after.x;t.y=after.y;if(after.hadFog)m.revealed=after.fog;else delete m.revealed;ms.history=after.history;if(u.assistantDelta)db.combat.turnAssistant=after.assistant;mapTacticalRefresh();return}
  mapTacticalUndoState=null;mapTacticalCancel();mapTacticalMessage='Last move and its fog changes undone.';render();
 }
 function mapTacticalPlot(m){
@@ -4760,7 +4878,7 @@ function mapTacticalPanelHtml(){
  '<p class="map-tactical-selected">'+(t?'Selected: <b>'+esc(tokenLabel(t))+'</b>'+(linked>=0?' · Combatant #'+(linked+1):''):'No token selected')+'</p>'+
  '<div class="map-tactical-actions">'+btn('measure','Measure')+btn('range','Attack range')+btn('area','Spell burst')+btn('','Clear / Move')+'</div>'+
  '<label>Preview distance / radius <select aria-label="Tactical distance" onchange="mapTacticalSetFeet(this.value)">'+Array.from({length:24},(_,i)=>(i+1)*5).map(n=>'<option value="'+n+'"'+(n===mapTacticalFeet?' selected':'')+'>'+n+' ft</option>').join('')+'</select></label>'+
- '<p class="map-tactical-readout" role="status">'+esc(mapTacticalReadout())+'</p>'+
+ '<p class="map-tactical-readout" role="status">'+esc(mapTacticalReadout())+'</p>'+turnAssistMapSummary()+
  (t&&t.kind!=='pc'?'<label>Creature footprint <select aria-label="Creature footprint" onchange="mapTacticalSetFootprint(this.value)">'+[1,2,3,4].map(n=>'<option value="'+n+'"'+(mapFootprint(t,m)===n?' selected':'')+'>'+n+' × '+n+' cells</option>').join('')+'</select></label>':'')+
  '<label>Unplaced encounter combatant <select aria-label="Unplaced combatant" onchange="mapTacticalSetCombatant(this.value)"><option value="">Choose combatant…</option>'+ps.map(p=>'<option value="'+esc(p.id)+'"'+(p.id===mapTacticalCombatant?' selected':'')+'>#'+((db.combat?.participants||[]).indexOf(p)+1)+' · '+esc(p.name||'Combatant')+'</option>').join('')+'</select></label>'+
  '<div class="map-tactical-actions"><button class="btn small secondary" onclick="mapTacticalSetMode(&quot;place&quot;)" aria-pressed="'+(mapTacticalMode==='place')+'" '+(!chosen||placementIssue?'disabled':'')+'>Place on map</button>'+
@@ -5644,17 +5762,19 @@ function mapAddCustom(){let name=prompt('Monster or custom token name (e.g. Fros
 function mapSelect(id){mapState().selected=id;mapState().selectedDmMarker=null;render()}
 function mapTokenValue(field,value){let t=currentMap().tokens.find(x=>x.id===mapState().selected);if(!t)return;t[field]=field==='hp'?(value===''?'':Math.max(0,Number(value)||0)):String(value).slice(0,100);save()}
 function mapRemoveToken(){let m=currentMap(),ms=mapState(),id=ms.selected;if(!id)return;let t=m.tokens.find(x=>x.id===id);if(!t)return;const name=tokenLabel(t);m.tokens=m.tokens.filter(x=>x.id!==id);ms.selected=null;save();render();toast(name+' removed from map (character record kept)')}
-function mapCenterToken(){let t=currentMap().tokens.find(x=>x.id===mapState().selected);if(!t)return;mapMove(t,Math.floor(mapCols(currentMap())/2),Math.floor(mapRows(currentMap())/2))}
-function mapMove(t,x,y){
+function mapCenterToken(){let t=currentMap().tokens.find(x=>x.id===mapState().selected);if(!t)return;mapMove(t,Math.floor(mapCols(currentMap())/2),Math.floor(mapRows(currentMap())/2),{relocation:true})}
+function mapMove(t,x,y,options={}){
  const m=currentMap(),ms=mapState(),pos=mapClampFootprint(t,m,x,y);x=pos.x;y=pos.y;
  if(t.x===x&&t.y===y){render();return}
  const fromX=t.x,fromY=t.y,from=(t.x+1)+','+(t.y+1),hadFog=Object.hasOwn(m,'revealed');
  const before={scene:m.id,id:t.id,x:fromX,y:fromY,hadFog,fog:hadFog&&m.revealed!==undefined?clone(m.revealed):undefined,history:clone(ms.history)};
+ const assistantDelta=turnAssistMapMove(t,m,x,y,options);
+ if(assistantDelta)db.combat.turnAssistant=assistantDelta.next;
  t.x=x;t.y=y;
  if(t.kind==='pc'&&ms.viewMode!=='player'&&mapAutoFogEnabled(m))mapRevealPcTravel(m,fromX,fromY,x,y);
  ms.history.unshift({map:ms.active,text:tokenLabel(t)+': '+from+' → '+(x+1)+','+(y+1),at:new Date().toISOString()});ms.history=ms.history.slice(0,100);
  mapTacticalUndoState=null;
- if(save()&&ms.viewMode!=='player')mapTacticalUndoState={...before,afterMap:JSON.stringify(m),afterHistory:JSON.stringify(ms.history)};
+ if(save()){if(ms.viewMode!=='player')mapTacticalUndoState={...before,afterMap:JSON.stringify(m),afterHistory:JSON.stringify(ms.history),assistantDelta:assistantDelta?{before:assistantDelta.before,after:JSON.stringify(assistantDelta.next),round:assistantDelta.round,participantId:assistantDelta.participantId}:null}}else if(assistantDelta){t.x=fromX;t.y=fromY;if(hadFog)m.revealed=before.fog;else delete m.revealed;ms.history=before.history;db.combat.turnAssistant=assistantDelta.before}
  render()
 }
 let mapDrag=null,mapFogPainting=false;
