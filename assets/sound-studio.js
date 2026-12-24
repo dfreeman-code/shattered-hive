@@ -118,7 +118,10 @@
     for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
     return node;
   };
-  const say = text => { status.textContent = text; };
+  const say = text => {
+    status.textContent = text;
+    document.querySelectorAll('[data-scene-sound-status]').forEach(node=>node.textContent=text);
+  };
   function audioContext() {
     if (!context) {
       const Constructor = window.AudioContext || window.webkitAudioContext;
@@ -168,6 +171,16 @@
       row.querySelector('[data-voices]').textContent = n ? n + ' playing' : t?.pending ? 'Loading…' : 'Ready';
       row.querySelector('[data-stop]').disabled = !n && !t?.pending;
     }
+    for (const root of document.querySelectorAll('[data-sh-scene-sound]')) {
+      const total=root.querySelector('[data-scene-sound-count]');
+      if(total)total.textContent=count.textContent;
+      for(const row of root.querySelectorAll('[data-scene-clip]')){
+        const track=builtIns.get(Number(row.dataset.sceneClip));
+        const n=track?activeFor(track.id).length:0;
+        row.querySelector('[data-scene-voices]').textContent=n?n+' playing':track?.pending?'Loading…':'Ready';
+        row.querySelector('[data-scene-stop]').disabled=!n&&!track?.pending;
+      }
+    }
   }
   function dispose(voice, stop) {
     if (!active.delete(voice)) return;
@@ -186,16 +199,16 @@
     refreshCounts();
     say('Native sounds stopped. Spotify is controlled separately.');
   }
-  async function play(track) {
+  async function play(track, isCurrent=()=>true) {
     const generation = stopGeneration, clipGeneration = track.generation;
     try {
       const audio = audioContext();
       // Called directly by the Play button; browsers may require a user gesture.
       if (audio.state !== 'running') await audio.resume();
-      if (generation !== stopGeneration || clipGeneration !== track.generation || !knownTrack(track)) return;
+      if (generation !== stopGeneration || clipGeneration !== track.generation || !knownTrack(track) || !isCurrent()) return;
       if (audio.state !== 'running') throw new Error('Audio is paused by the browser. Tap Play again.');
       const buffer = track.buffer || await trackBuffer(track, audio);
-      if (generation !== stopGeneration || clipGeneration !== track.generation || !knownTrack(track)) return;
+      if (generation !== stopGeneration || clipGeneration !== track.generation || !knownTrack(track) || !isCurrent()) return;
       if (audio.state !== 'running') throw new Error('Audio is paused by the browser. Tap Play again.');
       if (track.loop && activeFor(track.id).length) return;
       if (active.size >= 32) throw new Error('Too many simultaneous sounds. Stop a sound first.');
@@ -210,7 +223,7 @@
       refreshCounts();
       say('Playing ' + track.name + '.');
     } catch (error) {
-      if (generation === stopGeneration && clipGeneration === track.generation) say('Playback unavailable: ' + (error.message || 'try another audio file.'));
+      if (generation === stopGeneration && clipGeneration === track.generation && isCurrent()) say('Playback unavailable: ' + (error.message || 'try another audio file.'));
     }
   }
   function renderClips() {
@@ -364,6 +377,87 @@
     });
     return catalogPromise;
   }
+  // Curated, optional cues from the existing licensed/generated built-in catalog.
+  // Stable filenames rather than catalog position, story edits or saved campaign fields.
+  const sceneCues = {
+    'intro:vismund cygnus':['underground-cavern','enchantment-shimmer','distant-sleigh-bells'],
+    'intro:david':['mushroom-market','flowing-creek','rope-bridge-creak'],
+    'intro:snoop bugg':['night-garden','enchantment-shimmer','starlight-reveal'],
+    'intro:dr.newton sparknic':['crackling-hearth','secret-mechanism','enchantment-shimmer'],
+    'intro:mister potts':['winter-wind','branch-snap','rope-bridge-creak'],
+    'intro:jawshua red hawk':['flowing-creek','giant-footsteps','branch-snap'],
+    'gathering':['crackling-hearth','starfall-gathering-bell','starlight-reveal','distant-sleigh-bells'],
+    'caper:0':['crackling-hearth','distant-sleigh-bells','enchantment-shimmer'],
+    'caper:1':['winter-wind','tinsel-rustle','gift-ribbon-tear'],
+    'caper:2':['winter-wind','giant-footsteps','ice-crack'],
+    'caper:3':['winter-wind','frozen-berry-roll','ice-crack','tiny-creature-chirp'],
+    'caper:4':['night-garden','enchantment-shimmer','secret-mechanism','creaking-door'],
+    'caper:5':['winter-wind','gift-ribbon-tear','footsteps-on-leaves'],
+    'caper:6':['underground-cavern','hollowroot-guardian','heavy-impact','healing-glow'],
+    'caper:7':['underground-cavern','starlight-reveal','enchantment-shimmer'],
+    'caper:8':['crackling-hearth','healing-glow','distant-sleigh-bells'],
+    'caper:9':['night-garden','starlight-reveal','distant-sleigh-bells']
+  };
+  const genericIntro=['winter-wind','footsteps-on-leaves','distant-sleigh-bells'];
+  const quickCombat=['sword-strike','shield-block','spear-thrust','spell-cast','arcane-spark','healing-glow'];
+  function sceneCueRow(track,root){
+    const row=el('div',null,{class:'sh-scene-cue','data-scene-clip':track.id,'data-scene-file':track.file});
+    const playButton=el('button','▶ '+track.name,{type:'button',class:'btn small secondary','aria-label':'Play '+track.name});
+    playButton.addEventListener('click',()=>play(track,()=>root.isConnected));
+    const stop=el('button','Stop',{type:'button',class:'btn small secondary','data-scene-stop':'','aria-label':'Stop '+track.name});
+    stop.addEventListener('click',()=>{stopClip(track.id);say('Stopped '+track.name+'.');});
+    const state=el('small','Ready',{'data-scene-voices':'',class:'muted'});
+    row.append(playButton,stop,state);
+    return row;
+  }
+  function populateSceneSounds(root){
+    if(!root.isConnected)return;
+    const rows=root.querySelector('[data-scene-recommendations]');
+    const combat=root.querySelector('[data-scene-combat]');
+    rows.replaceChildren();combat.replaceChildren();
+    if(!builtIns.size){
+      rows.append(el('p','Sound catalog unavailable. Retry when ready.',{class:'muted'}));
+      const retry=el('button','Retry sound catalog',{type:'button',class:'btn small secondary'});
+      retry.addEventListener('click',()=>{rows.textContent='Loading sounds…';loadLibrary().then(()=>populateSceneSounds(root));});
+      rows.append(retry);return;
+    }
+    const key=root.dataset.shSceneSound;
+    const choices=Object.hasOwn(sceneCues,key)?sceneCues[key]:genericIntro;
+    const add=(target,slugs)=>{
+      for(const slug of slugs){
+        const track=[...builtIns.values()].find(t=>t.file===slug+'.mp3');
+        if(track)target.append(sceneCueRow(track,root));
+        else target.append(el('small',slug.replaceAll('-',' ')+' unavailable',{class:'muted'}));
+      }
+    };
+    add(rows,choices);
+    add(combat,quickCombat.filter(x=>!choices.includes(x)));
+    refreshCounts();
+  }
+  function renderSceneControls(){
+    if(!panel)return;
+    for(const root of document.querySelectorAll('[data-sh-scene-sound]')){
+      if(root.dataset.soundMounted)return;
+      root.dataset.soundMounted='true';
+      const head=el('div',null,{class:'sh-scene-head'});
+      const heading=el('h4','Scene sounds — '+root.dataset.sceneTitle);
+      const total=el('strong',count.textContent,{'data-scene-sound-count':'','aria-live':'polite'});
+      head.append(heading,total);
+      const actions=el('div',null,{class:'sh-scene-actions'});
+      const stop=el('button','Stop all native sounds',{type:'button',class:'btn small danger'});
+      stop.addEventListener('click',stopAll);
+      const studio=el('button','Open full Sound Studio',{type:'button',class:'btn small secondary'});
+      studio.addEventListener('click',()=>document.getElementById('sh-sound-launch')?.click());
+      actions.append(stop,studio);
+      const statusLine=el('p','',{'data-scene-sound-status':'',role:'status',class:'muted'});
+      const rows=el('div','Loading sounds…',{'data-scene-recommendations':'',class:'sh-scene-grid'});
+      const details=el('details');
+      details.append(el('summary','Combat & spell effects (optional)'),el('div',null,{'data-scene-combat':'',class:'sh-scene-grid'}));
+      root.append(head,el('p','Manual cues only. Sounds already playing continue across scenes until stopped; use the mixer in Sound Studio.',{class:'muted'}),actions,statusLine,rows,details);
+      if(builtIns.size)populateSceneSounds(root);
+      else loadLibrary().then(()=>populateSceneSounds(root));
+    }
+  }
   function safeSpotifyLink(cue) {
     const raw = typeof cue.url === 'string' ? cue.url.trim() : '';
     if (raw) {
@@ -419,7 +513,17 @@
       #sh-sound-studio button:disabled{opacity:.55;cursor:not-allowed}
       #sh-sound-status{overflow-wrap:anywhere}
       @media(max-width:480px){#sh-sound-studio .btn{min-height:42px}#sh-sound-studio .sh-sound-mixer{grid-template-columns:1fr}}
-      @media print{#sh-sound-studio{display:none!important}}
+      .sh-scene-sounds{margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);min-width:0}
+      .sh-scene-sounds h4{margin:0;font-size:1rem}
+      .sh-scene-sounds p{margin:5px 0;font-size:.85rem}
+      .sh-scene-head,.sh-scene-actions,.sh-scene-cue{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+      .sh-scene-head{justify-content:space-between}
+      .sh-scene-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:6px;margin:8px 0}
+      .sh-scene-cue{padding:5px;border:1px solid var(--line);border-radius:6px;min-width:0}
+      .sh-scene-cue button:first-child{flex:1 1 100px;white-space:normal;text-align:left}
+      .sh-scene-cue small{font-size:.72rem}
+      .sh-scene-sounds details summary{cursor:pointer}
+      @media print{#sh-sound-studio,.sh-scene-sounds{display:none!important}}
     `;
     document.head.append(stylesheet);
     panel = el('dialog', null, {id:'sh-sound-studio','aria-labelledby':'sh-sound-title'});
@@ -481,6 +585,7 @@
     // Do not restart audio on reload, navigation or browser history restoration.
     window.addEventListener('pagehide', () => { stopAll(); });
     renderClips();
+    renderSceneControls();
   }
-  window.SHSoundStudio = {mount};
+  window.SHSoundStudio = {mount,renderSceneControls};
 })();
