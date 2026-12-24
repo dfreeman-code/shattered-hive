@@ -6,6 +6,7 @@ on:
       - 'assets/scene-staging.js'
       - 'assets/scene-staging.css'
       - 'tests/scene-staging.cjs'
+      - 'tests/player-staging.cjs'
       - '.github/workflows/scene-staging.yml'
   workflow_dispatch:
 permissions:
@@ -25,3 +26,10 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Run isolated staging acceptance
         run: node tests/scene-staging.cjs
+      - name: Run canonical player staging acceptance
+        run: node tests/player-staging.cjs
+      - name: Run existing integrated map and display regressions
+        run: |
+          node tests/christmas-caper-integrated-maps.cjs
+          node tests/map-zoom-pan-smoke.cjs
+          node tests/tv-player-display-smoke.cjs
