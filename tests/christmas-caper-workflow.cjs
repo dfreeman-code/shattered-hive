@@ -1153,26 +1153,30 @@ async function guardedClick(p,locator){
   await encounterPage.goto('http://127.0.0.1:8767/index.html');
   const encounterBefore=await encounterPage.evaluate(()=>JSON.parse(localStorage.getItem('shattered-hive-v1')));
   await encounterPage.evaluate(()=>goto('runner'));
-  const expectedCards={0:0,1:1,2:1,3:1,4:1,5:1,6:1,7:0,8:0,9:0};
+  const expectedCards={0:0,1:0,2:0,3:2,4:1,5:0,6:1,7:0,8:0,9:0};
   for(let i=0;i<10;i++){
     await encounterPage.evaluate(i=>adventureRunnerGo(i),i);
     const panel=encounterPage.locator('.ar-combat-run-cards');
     assert.equal(await panel.count(),expectedCards[i]?1:0,'Run cards only for canonical encounter scenes');
     if(expectedCards[i]){
-      assert.equal(await panel.locator('.ar-combat-run-card').count(),1);
-      await panel.locator('summary').click();
+      assert.equal(await panel.locator('.ar-combat-run-card').count(),expectedCards[i]);
+      for(const summary of await panel.locator('summary').all())await summary.click();
       const all=await panel.innerText();
       for(const label of ['Read aloud','When to roll initiative','Stat block or checks','Behavior / turn beats','Battlefield and terrain','Noncombat solutions','Level 1 safety and scaling','Outcomes and continuity','Map','Music and effects']){
        assert.ok(all.includes(label),'Encounter card includes '+label);
       }
       assert.equal(await panel.locator('button,input,textarea').count(),0,'Encounter cards must be read-only');
-      if(i===5){
-        assert.match(all,/The Ribbon Snare/);
-        assert.match(all,/not controlling it|not evidence the thief/,'The thief is never accused by the optional hazard');
-        assert.match(all,/AC 12/);
+      if(i===3){
+        assert.match(all,/The Crumb-Track Scramble/);
+        assert.match(all,/AC 12 · HP 7 · Speed 25 ft/);
+        assert.match(all,/Snow Scuttle/);
+        assert.match(all,/1d4\+1 piercing/);
+        assert.match(all,/3 HP or fewer/);
       }
       if(i===6){
-        assert.match(all,/24 if the party has spent resources/);
+        assert.match(all,/AC 12 · HP 26 base \(32 for six PCs; 18 for three PCs\)/);
+        assert.match(all,/Root Snare \(Recharge 5–6\)/);
+        assert.match(all,/reach 10 ft/);
         assert.match(all,/Three meaningful successes/);
       }
     }
@@ -1181,6 +1185,40 @@ async function guardedClick(p,locator){
   for(const key of ['pcs','sheets','christmasPrologueDraft','adventureScriptDraft','christmasSceneMaps','decisions','encounters','music','combat','maps','campaign','sessions','quests']){
    assert.deepEqual(encounterAfter[key],encounterBefore[key],'Reading encounter cards must preserve '+key);
   }
+  // An existing version-1 preparation is not migrated on load or when viewing a scene.
+  // Only exact original records are eligible for an explicit DM-approved refresh.
+  await encounterPage.evaluate(()=>{
+    const previous=CHRISTMAS_LEGACY_ENCOUNTERS.map(clone);
+    db.encounters=db.encounters.map(e=>previous.find(x=>x.id===e.id)||e);
+    db.encounters.find(e=>e.id==='caper-encounter-guardian').notes+=' CUSTOM DM NOTE';
+    save();goto('encounters');
+  });
+  await encounterPage.reload();
+  await encounterPage.evaluate(()=>goto('encounters'));
+  const readPrep=()=>encounterPage.evaluate(()=>JSON.parse(localStorage.getItem('shattered-hive-v1')));
+  const legacyBefore=await readPrep();
+  assert.equal(legacyBefore.encounters.find(e=>e.id==='caper-encounter-mites').location,'Tree Base / Gift Maze');
+  await encounterPage.evaluate(()=>{goto('runner');adventureRunnerGo(3);});
+  assert.match(await encounterPage.locator('.ar-quick-reference').innerText(),/HP 7/,'Read-only canonical reference is current');
+  assert.deepEqual((await readPrep()).encounters,legacyBefore.encounters,'Preview does not refresh saved preparation');
+  await encounterPage.evaluate(()=>goto('encounters'));
+  const refresh=encounterPage.getByRole('button',{name:'Update unchanged Christmas encounter defaults'});
+  assert.equal(await refresh.count(),1);
+  await encounterPage.evaluate(()=>{
+    const orig=Storage.prototype.setItem;
+    window.restoreEncounterPrepStorage=()=>{Storage.prototype.setItem=orig;};
+    Storage.prototype.setItem=function(k,v){if(k==='shattered-hive-v1')throw Error('Synthetic storage failure');return orig.call(this,k,v);};
+  });
+  await refresh.click();
+  assert.deepEqual((await readPrep()).encounters,legacyBefore.encounters,'Failed update does not change durable preparation');
+  assert.deepEqual(await encounterPage.evaluate(()=>db.encounters),legacyBefore.encounters,'Failed update rolls back memory');
+  await encounterPage.evaluate(()=>window.restoreEncounterPrepStorage());
+  await refresh.click();
+  const refreshed=await readPrep();
+  assert.equal(refreshed.encounters.find(e=>e.id==='caper-encounter-mites').location,'Frozen Berry Clearing');
+  assert.deepEqual(refreshed.encounters.find(e=>e.id==='caper-encounter-guardian'),legacyBefore.encounters.find(e=>e.id==='caper-encounter-guardian'),'Customized guardian preserved');
+  for(const key of Object.keys(legacyBefore).filter(k=>k!=='encounters'))assert.deepEqual(refreshed[key],legacyBefore[key],'Explicit update preserves '+key);
+  assert.equal(await refresh.count(),0,'No unchanged older defaults remain');
   await encounterPage.evaluate(()=>goto('combat'));
   assert.equal(await encounterPage.locator('#combatPresetSelect option[value="ribbon"]').count(),1,'Ribbon Wisp remains optional in existing tracker');
   await encounterPage.evaluate(()=>{
@@ -1359,7 +1397,7 @@ async function guardedClick(p,locator){
   await acPage.reload();
   const acState=()=>acPage.evaluate(()=>JSON.parse(localStorage.getItem('shattered-hive-v1')));
   await acPage.evaluate(()=>goto('runner'));
-  await acPage.evaluate(()=>adventureRunnerGo(1));
+  await acPage.evaluate(()=>adventureRunnerGo(3));
   const beforeAssist=await acState();
   await acPage.getByRole('button',{name:'Assisted Combat'}).click();
   assert.match(await acPage.locator('.ar-combat-assist-dialog').innerText(),/The Crumb-Track Scramble/);
@@ -1376,6 +1414,7 @@ async function guardedClick(p,locator){
   assert.equal(staged.combat.active,false,'Staging must not roll initiative or start combat');
   assert.equal(staged.combat.participants.length,8);
   assert.equal(staged.combat.participants.filter(c=>c.kind==='Enemy').length,2);
+  assert.ok(staged.combat.participants.filter(c=>c.kind==='Enemy').every(c=>c.hp===7&&c.ac===12),'Stage exactly the revised mite stats');
   assert.equal(staged.combat.participants.filter(c=>c.kind==='PC').length,6);
   assert.ok(staged.combat.participants.every(c=>c.init===0),'Initiative remains unrolled');
   for(const key of ['pcs','sheets','maps','christmasSceneMaps','decisions','sessions','quests']){
@@ -1402,8 +1441,21 @@ async function guardedClick(p,locator){
   await acPage.getByRole('button',{name:'Stage selected combatants'}).click();
   const guardianStage=await acState();
   assert.equal(guardianStage.combat.participants.length,1);
-  assert.equal(guardianStage.combat.participants[0].hp,36);
+  assert.equal(guardianStage.combat.participants[0].hp,32);
+  assert.equal(guardianStage.combat.participants[0].ac,12);
+  assert.match(guardianStage.combat.participants[0].notes,/Initiative modifier -1 \(not rolled\)/);
   assert.equal(guardianStage.combat.active,false);
+  // Party-size scaling is calculated from active unique IDs, not merely the checkbox.
+  assert.deepEqual(await acPage.evaluate(()=>{
+    const original=db.pcs;
+    const six=christmasCombatPreset('guardian').hp;
+    db.pcs=original.slice(0,3);
+    const three=christmasCombatPreset('guardian').hp;
+    db.pcs=original.slice(0,4);
+    const base=christmasCombatPreset('guardian').hp;
+    db.pcs=original;
+    return [six,three,base];
+  }),[32,18,26]);
   await acPage.evaluate(()=>goto('runner'));
   await acPage.evaluate(()=>{
     db.combat={name:'New Encounter',round:1,turn:0,active:false,participants:[],history:[]};
@@ -1413,7 +1465,7 @@ async function guardedClick(p,locator){
   assert.equal(await acPage.getByRole('button',{name:'Stage selected combatants'}).count(),0,
     'Narrative scene cannot auto-create invented combatants');
   await acPage.getByRole('button',{name:'Stay in Adventure Runner'}).click();
-  await acPage.evaluate(()=>adventureRunnerGo(1));
+  await acPage.evaluate(()=>adventureRunnerGo(3));
   await acPage.locator('#ar-readAloud').fill('UNSAVED SCENE MUST SURVIVE');
   await acPage.evaluate(()=>{
    const orig=Storage.prototype.setItem;
@@ -1735,7 +1787,8 @@ async function guardedClick(p,locator){
     await qaPage.getByRole('button',{name:'Return to scene'}).click();
     await qaPage.getByRole('button',{name:'Assisted Combat'}).click();
     assert.equal(await qaPage.locator('.ar-combat-assist-dialog').count(),1);
-    if(i===1){
+    if([1,2,5].includes(i))assert.equal(await qaPage.getByRole('button',{name:'Stage selected combatants'}).count(),0,'Social, rescue and Pip scenes have no enemy preset');
+    if(i===3){
       await qaPage.locator('#ar-combat-enemy-count').selectOption('2');
       await qaPage.locator('#ar-combat-include-party').check();
       await qaPage.locator('#ar-combat-confirm').check();
@@ -1743,6 +1796,7 @@ async function guardedClick(p,locator){
       assert.equal(await qaPage.evaluate(()=>page),'combat');
       stagedCombatSnapshot=(await qaRead()).combat;
       assert.equal(stagedCombatSnapshot.participants.length,8);
+      assert.ok(stagedCombatSnapshot.participants.filter(x=>x.kind==='Enemy').every(x=>x.hp===7&&x.ac===12));
       assert.equal(stagedCombatSnapshot.active,false,'DM must initiate combat separately');
       assert.ok(stagedCombatSnapshot.participants.every(x=>x.init===0));
       await qaPage.evaluate(()=>goto('runner'));
