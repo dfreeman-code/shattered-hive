@@ -50,7 +50,7 @@ async function ready(){for(let i=0;i<60;i++){try{await new Promise((ok,no)=>http
    db.christmasSceneMaps={'a1-scene-01':home.id,'a1-scene-04':berry.id};christmasIntroSelection=null;adventurePreviewIndex=0;goto('maps');
   });
   const interactionState=await page.evaluate(()=>JSON.stringify(db));
-  const activity=page.locator('[data-map-activity="needle"]'),pop=page.locator('#sh-map-interaction-popup');
+  const activity=page.locator('#map-board [data-map-activity="needle"]'),pop=page.locator('#sh-map-interaction-popup');
   assert.equal(await page.locator('.sh-map-activity').count(),3);
   assert(Math.abs(parseFloat(await activity.evaluate(e=>e.style.left))-26)<.01,'widened artwork offset');
   await activity.hover();
@@ -81,7 +81,7 @@ async function ready(){for(let i=0;i<60;i++){try{await new Promise((ok,no)=>http
   assert.equal(await page.evaluate(()=>JSON.stringify(livePlayerSnapshot()).includes('PINE-NEEDLE TOSS')),false);
   await page.evaluate(()=>{mapState().viewMode='dm';db.adventureScriptDraft.scenes['a1-scene-01'].checks='FIREFLY LANTERN DANCE: changed DC 13';render()});
   assert.equal(await activity.count(),0,'Removed game should not be recreated from archived rules');
-  await page.locator('[data-map-activity="dance"]').hover();
+  await page.locator('#map-board [data-map-activity="dance"]').hover();
   assert.match(await pop.innerText(),/changed DC 13/);
   await page.evaluate(before=>{db=clone(before);save();goto('dashboard')},beforeInteraction);
   console.log('PASS festival pins, saved rules, widened geometry, NPC/shop/encounter/script links, read-only navigation and player privacy');
