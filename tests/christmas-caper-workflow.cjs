@@ -1199,7 +1199,7 @@ async function guardedClick(p,locator){
   const legacyBefore=await readPrep();
   assert.equal(legacyBefore.encounters.find(e=>e.id==='caper-encounter-mites').location,'Tree Base / Gift Maze');
   await encounterPage.evaluate(()=>{goto('runner');adventureRunnerGo(3);});
-  assert.match(await encounterPage.locator('.ar-quick-reference').innerText(),/HP 7/,'Read-only canonical reference is current');
+  assert.match(await encounterPage.getByRole('region',{name:'Christmas encounter preparation',exact:true}).innerText(),/HP 7/,'Read-only canonical reference is current');
   assert.deepEqual((await readPrep()).encounters,legacyBefore.encounters,'Preview does not refresh saved preparation');
   await encounterPage.evaluate(()=>goto('encounters'));
   const refresh=encounterPage.getByRole('button',{name:'Update unchanged Christmas encounter defaults'});
