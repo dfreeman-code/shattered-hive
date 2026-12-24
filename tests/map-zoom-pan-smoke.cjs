@@ -34,24 +34,75 @@ async function ready(){for(let i=0;i<60;i++){try{await new Promise((yes,no)=>htt
  await prep.getByRole('button',{name:/Back to tabletop/}).click();
  assert.equal(await page.evaluate(()=>document.activeElement.id),'map-play-workspace');
  assert.equal(await page.evaluate(()=>JSON.stringify(db)),workspaceBefore,'Changing workspace section is presentation-only');
+ // Real cell-relative sizes, with selection not enlarging the footprint.
+ const ratio=()=>page.evaluate(()=>document.querySelector('[data-token="zoom-hero"]').getBoundingClientRect().width/(document.querySelector('#map-board').clientWidth/mapCols(currentMap())));
+ assert(Math.abs(await ratio()-.85)<.04,'Default token must occupy 85% of a cell');
+ for(const [size,expected] of [['compact',.65],['large',1],['standard',.85]]){
+  await page.selectOption('#map-mini-token-size',size);
+  assert(Math.abs(await ratio()-expected)<.04,'Incorrect grid-relative '+size+' token');
+ }
+ assert.equal(await page.evaluate(()=>JSON.stringify(db)),workspaceBefore,'Changing token sizes must be presentation-only');
  const initial=await board.evaluate(el=>el.getBoundingClientRect().width);
  const oldData=await page.evaluate(()=>JSON.stringify(db));
  await page.getByRole('button',{name:'Zoom in'}).click();
  assert.equal(await page.locator('.map-inspect-value').innerText(),'125%');
  const after=await board.evaluate(el=>el.getBoundingClientRect().width);
  assert(after>initial*1.2,'Zoom should increase map size');
+ assert(Math.abs(await ratio()-.85)<.04,'Zoom must preserve cell-relative token size');
+ const viewRect=await viewport.boundingBox();
+ await page.mouse.move(viewRect.x+viewRect.width/2,viewRect.y+viewRect.height/2);
+ await page.mouse.wheel(0,-110);
+ await page.waitForFunction(()=>mapInspectZoom===1.5);
+ assert.equal(await page.evaluate(()=>JSON.stringify(db)),oldData,'Wheel zoom changed gameplay data');
  await page.evaluate(()=>mapInspectSetZoom(3));
  assert.equal(await page.locator('.map-inspect-value').innerText(),'300%');
  assert.equal(await page.evaluate(()=>mapInspectZoom),3);
  await page.evaluate(()=>{const v=mapInspectActiveViewport();v.scrollLeft=300;v.scrollTop=230;mapInspectCapture()});
+ // Pan mode must consume pointer events before fog or token interaction.
+ await page.evaluate(()=>{mapState().selected='zoom-hero';mapSetFogTool('reveal')});
+ await page.locator('.map-inspect-pan').click();
+ assert.equal(await page.locator('.map-inspect-pan').getAttribute('aria-pressed'),'true');
+ const panBefore=await page.evaluate(()=>JSON.stringify(db));
+ const vrect=await viewport.boundingBox();
+ await page.mouse.move(vrect.x+vrect.width/2,vrect.y+vrect.height/2);
+ await page.mouse.down();await page.mouse.move(vrect.x+vrect.width/2-80,vrect.y+vrect.height/2-70,{steps:6});await page.mouse.up();
+ assert.equal(await page.evaluate(()=>JSON.stringify(db)),panBefore,'Panning must not paint fog, move tokens or change history');
+ assert(await page.evaluate(()=>mapInspectActiveViewport().scrollLeft>300),'Pan gesture must move the camera');
+ await page.evaluate(()=>mapSetFogTool('off'));
+ assert.equal(await page.locator('.map-inspect-pan').getAttribute('aria-pressed'),'false');
+ const focusBefore=await page.evaluate(()=>JSON.stringify(db));
+ await page.getByRole('button',{name:'Focus party'}).click();
+ assert.equal(await page.evaluate(()=>JSON.stringify(db)),focusBefore,'Focus party must not move the heroes');
+ assert(await page.evaluate(()=>{const v=mapInspectActiveViewport(),vr=v.getBoundingClientRect(),r=document.querySelector('[data-token="zoom-hero"]').getBoundingClientRect();return r.left>=vr.left-1&&r.right<=vr.right+1&&r.top>=vr.top-1&&r.bottom<=vr.bottom+1}),'Focus party should bring the hero into view');
+ await page.evaluate(()=>{mapInspectSetZoom(3);const v=mapInspectActiveViewport();v.scrollLeft=300;v.scrollTop=230;mapInspectCapture()});
  const scrolled=await page.evaluate(()=>{const v=mapInspectActiveViewport();return {x:v.scrollLeft,y:v.scrollTop}});
  assert(scrolled.x>0&&scrolled.y>0,'Zoomed map should be scrollable');
  await page.evaluate(()=>{mapState().selected='zoom-hero';mapMove(currentMap().tokens.find(t=>t.id==='zoom-hero'),10,15)});
  assert.equal(await page.evaluate(()=>currentMap().tokens.find(t=>t.id==='zoom-hero').x),10);
  assert.equal(await page.evaluate(()=>mapInspectZoom),3);
+ assert(Math.abs(await ratio()-.85)<.04,'Selected token must retain its footprint');
  const restored=await page.evaluate(()=>({x:mapInspectActiveViewport().scrollLeft,y:mapInspectActiveViewport().scrollTop}));
  assert(Math.abs(restored.x-scrolled.x)<6&&Math.abs(restored.y-scrolled.y)<6,'Pan position should survive rerender');
  assert.equal(await page.evaluate(()=>mapCols(currentMap())),30);
+ // Cancellation must restore a preview without moving or saving a token.
+ const cancelled=await page.evaluate(()=>{
+  const t=currentMap().tokens.find(t=>t.id==='zoom-hero'),el=document.querySelector('[data-token="zoom-hero"]'),before=JSON.stringify(db),left=el.style.left,top=el.style.top,r=el.getBoundingClientRect();
+  const x=r.x+r.width/2,y=r.y+r.height/2;
+  el.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId:42,button:0,clientX:x,clientY:y}));
+  el.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,pointerId:42,clientX:x+70,clientY:y+70}));
+  el.dispatchEvent(new PointerEvent('pointercancel',{bubbles:true,pointerId:42}));
+  return {same:JSON.stringify(db)===before,restored:el.style.left===left&&el.style.top===top,cleared:mapDrag===null};
+ });
+ assert.deepEqual(cancelled,{same:true,restored:true,cleared:true},'Cancelled drag must be presentation-only');
+ const fogWrites=await page.evaluate(()=>{
+  const m=currentMap(),idx=0;mapSetFogTool('hide');m.revealed=mapFog(m).filter(i=>i!==idx);
+  const original=Storage.prototype.setItem;let writes=0;
+  Storage.prototype.setItem=function(...args){writes++;return original.apply(this,args)};
+  try{mapPaintFog(idx);const noop=writes;mapSetFogTool('reveal');const baseline=writes;mapPaintFog(idx);const changed=writes-baseline;mapPaintFog(idx);return {noop,changed,repeated:writes-baseline-changed}}finally{Storage.prototype.setItem=original;mapSetFogTool('off')}
+ });
+ assert.equal(fogWrites.noop,0,'Already hidden cells must not save');
+ assert(fogWrites.changed>0,'Actual fog changes must persist');
+ assert.equal(fogWrites.repeated,0,'Repeat fog cell must not save');
  await page.evaluate(()=>mapSetView('player'));
  assert.equal(await page.locator('.map-token[data-token="zoom-secret"]').count(),0);
  assert.equal(await page.locator('.map-dm-marker').count(),0);
