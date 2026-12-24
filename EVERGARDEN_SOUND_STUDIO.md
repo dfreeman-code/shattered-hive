@@ -22,3 +22,13 @@ A DM-only native soundboard opened from the **Sound Studio** button in the DM he
 
 ## Test
 `node tests/sound-studio.smoke.cjs` against a locally served candidate. The test uses intentionally silent PCM and isolated Chromium browser contexts, blocks every external request and checks actual Web Audio node playback/gain/loop state, permission validation, invalid files, independent volumes, layered playback, stop/remove, responsive desktop/mobile widths, manual Spotify links, reload/silence, and that campaign state and localStorage are unchanged by audio work. Existing PR-triggered regression workflows remain in place.
+
+## Phase 2 — built-in Evergarden library
+
+Built-in audio now appears in the Sound Studio dialog. Filter by category or search by name, then select Play/Stop. Native ambience loops by default; other effects are one-shots that can overlap. Stop all cancels active sounds and pending asynchronous playback. The existing custom file import and Spotify shortcuts remain unchanged.
+
+The library includes 50 original generated nonmusical sound effects and ambience assets (10 environment/weather, 8 insects/creatures, 10 combat, 8 magic, 8 exploration and 6 Christmas Caper). The source material was generated with OpenAI Sound; each asset was cut from generated effect reels or individual recordings, level-adjusted, and exported as MP3. Two silent source segments were replaced by individually generated recordings. No downloaded music, external streaming, Spotify mixing, or third-party recorded assets are included. See the catalog's source fields. The private generation continuations are not included in the repository. The 10 ambience loops are short (approximately 6–8 seconds); actual perceived loop and sound character should be reviewed in-game.
+
+The app fetches only the catalog when opened, then decodes individual sounds on demand. No autoplay, no persisted campaign data, no changes to character records, cloud synchronization, maps, or narrative prep. Decoded audio stays in device memory until reload, subject to the existing memory cap. Missing assets fail visibly without preventing manual imports or Spotify link use. Playback is not synchronized to scenes in this phase. The sound library works on the DM computer without iPhone remote control.
+
+Quality checks: all 50 exports decode, are non-silent, have finite samples, and have unique manifest paths. Browser tests cover full catalog, category/search, real MP3 playback, loop/overlap, late-load cancellation, missing files and existing Phase 1 workflows. Subjective audio audition and physical speaker output still require manual testing.
