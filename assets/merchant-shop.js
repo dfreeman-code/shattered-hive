@@ -231,9 +231,9 @@ function itemInfo(id,where,qty=''){
 }
 function itemInfoEvent(el,event,action){
  const s=el.dataset;
- if(action==='enter'){if(event.pointerType==='touch')return;s.hover='1';delete s.dismissed}
+ if(action==='enter'){if(event.pointerType==='touch')return;if(!s.hover&&!s.focus)delete s.dismissed;s.hover='1'}
  if(action==='leave'){if(event.pointerType==='touch')return;delete s.hover;if(!s.focus)delete s.dismissed}
- if(action==='focus'){s.focus='1';delete s.dismissed}
+ if(action==='focus'){if(!s.focus&&!s.hover)delete s.dismissed;s.focus='1'}
  if(action==='blur'){delete s.focus;if(!s.hover)delete s.dismissed}
  if(action==='toggle'){if(s.pinned){delete s.pinned;s.dismissed='1'}else{s.pinned='1';delete s.dismissed}}
  if(action==='key'){if(event.key!=='Escape')return;delete s.pinned;s.dismissed='1';event.preventDefault()}
