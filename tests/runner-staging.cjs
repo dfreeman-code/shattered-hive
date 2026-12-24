@@ -10,6 +10,31 @@ async function ready(){for(let i=0;i<60;i++){try{await new Promise((ok,no)=>http
   const context=await browser.newContext({viewport:{width:1440,height:900}});await context.route('**/*',r=>r.request().url().startsWith(BASE)?r.continue():r.abort());
   const page=await context.newPage(),errors=[],prompts=[];let accept=true;page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>{prompts.push(d.message());return accept?d.accept():d.dismiss()});
   await page.goto(BASE,{waitUntil:'domcontentloaded'});
+  // Current-story presentation must never resurrect archived starter lore.
+  const canonBefore=await page.evaluate(()=>clone(db));
+  for(const [route,required,forbidden] of [
+   ['dashboard','Story continuity',/Queen Aurelia|Mycora|Dewdrop Hollow|Accord of the Six Wings/i],
+   ['leveling','The Great Christmas Caper',/missing crickets|Old Root Tunnel|Heartseed|Mycora/i],
+   ['village','Hearthhollow Village Builder',/Dewdrop Hollow|Professor Chirpwick|Dewdrop Stream/i],
+   ['rivals','Rival-party draft',/confirmed Gilded Mandibles roster/i],
+   ['decisions','Current story canon',/Queen Aurelia|Mycora/i]
+  ]){
+   await page.evaluate(route=>goto(route),route);
+   const visible=await page.locator('#app').innerText();
+   assert(visible.includes(required),route+' missing current-story label');
+   assert(!forbidden.test(visible),route+' contains archived story prompt');
+   if(route==='rivals')assert.match(visible,/not confirmed current-story NPCs/);
+  }
+  assert.deepEqual(await page.evaluate(()=>clone(db)),canonBefore,'Read-only story views changed data');
+  await page.evaluate(async()=>{
+   const testHero={app:'The Shattered Hive Bug Hero Creator',version:1,hero:{name:'QA continuity hero',bug:'Beetle'}};
+   await importBugHero({target:{files:[new File([JSON.stringify(testHero)],'qa-hero.json',{type:'application/json'})],value:''}});
+  });
+  assert.equal(await page.evaluate(()=>db.pcs.find(p=>p.name==='QA continuity hero')?.location),'Hearthhollow');
+  assert.deepEqual(await page.evaluate(()=>clone(db.storyArchives)),canonBefore.storyArchives,'Hero import changed the story archive');
+  await page.evaluate(before=>{db=clone(before);save();goto('dashboard')},canonBefore);
+  console.log('PASS current-story dashboard, leveling, village, optional rival draft, decisions and new hero location; story archive unchanged');
+
   await page.evaluate(()=>{
    db.pcs=[
     ['qa-0','Vismund Cygnus','Spiderkin','Wizard'],['qa-1','David','Mantisborn','Rogue'],['qa-2','Snoop Bugg','Spiderkin','Warlock'],['qa-3','Dr. Newton Sparknic','Firefly Folk','Ranger'],['qa-4','Mister Potts','Beetlekin','Paladin'],['qa-5','Jawshua Red Hawk','Antfolk','Fighter']
