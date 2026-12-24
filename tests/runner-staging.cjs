@@ -34,6 +34,58 @@ async function ready(){for(let i=0;i<60;i++){try{await new Promise((ok,no)=>http
   assert.deepEqual(await page.evaluate(()=>clone(db.storyArchives)),canonBefore.storyArchives,'Hero import changed the story archive');
   await page.evaluate(before=>{db=clone(before);save();goto('dashboard')},canonBefore);
   console.log('PASS current-story dashboard, leveling, village, optional rival draft, decisions and new hero location; story archive unchanged');
+  // Interaction overlays are deliberately local read-only DM UI, using synthetic data.
+  const beforeInteraction=await page.evaluate(()=>clone(db));
+  await page.evaluate(()=>{
+   db.npcs=clone(VESPER_STORY_STARTERS.npcs);db.encounters=clone(CHRISTMAS_PREP_ENCOUNTERS);
+   db.adventureScriptDraft={adventureId:'vesper-adventure-1',scenes:{
+    'a1-scene-01':{checks:'PINE-NEEDLE TOSS: three DC 10 Dexterity checks; two successes earn a medal.\nFIREFLY LANTERN DANCE: DC 10 Animal Handling or Performance.',dmNotes:'Honeycake tasting is roleplay only.',npcDialogue:'QA festival dialogue'},
+    'a1-scene-04':{encounters:'QA current encounter guidance'}
+   }};
+   const ms=mapState(),home=mapApprovedHomeHivePreset(),berry=mapTopDownFrozenBerryPreset();mapSideExpansion(home);
+   home.tokens=[{id:'qa-baker',kind:'npc',ref:'vesper-bramble',name:'Bramble Crust',x:22,y:28,showToPlayers:false}];
+   berry.tokens=[{id:'qa-mite',kind:'monster',canonicalEncounter:'mite-1',name:'Snow-Tuft Mite 1',x:20,y:28,showToPlayers:false}];
+   berry.dmMarkers=[{id:'qa-cue',type:'E',title:'QA encounter cue',x:16,y:28,scriptScene:3,scriptField:'encounters',notes:'QA DM marker instructions'}];
+   ms.scenes=[home,berry];ms.active=home.id;ms.viewMode='dm';ms.fogTool='off';ms.selected=null;
+   db.christmasSceneMaps={'a1-scene-01':home.id,'a1-scene-04':berry.id};christmasIntroSelection=null;adventurePreviewIndex=0;goto('maps');
+  });
+  const interactionState=await page.evaluate(()=>JSON.stringify(db));
+  const activity=page.locator('#map-board [data-map-activity="needle"]'),pop=page.locator('#sh-map-interaction-popup');
+  assert.equal(await page.locator('.sh-map-activity').count(),3);
+  assert(Math.abs(parseFloat(await activity.evaluate(e=>e.style.left))-26)<.01,'widened artwork offset');
+  await activity.hover();
+  await pop.waitFor({state:'visible'});
+  assert.match(await pop.innerText(),/three DC 10 Dexterity checks/);
+  assert.match(await pop.innerText(),/specific game host not named/);
+  assert.equal(await pop.getByRole('button',{name:/Open NPC: Mayor Maribel/}).count(),1);
+  assert.equal(await page.evaluate(()=>JSON.stringify(db)),interactionState,'Hover wrote campaign data');
+  await pop.getByRole('button',{name:/Open Scene 1/}).click();
+  assert.equal(await page.evaluate(()=>page),'runner');
+  assert.equal(await page.evaluate(()=>adventureSpotlight),'checks');
+  assert.equal(await page.evaluate(()=>JSON.stringify(db)),interactionState,'Reference navigation wrote campaign data');
+  await page.evaluate(()=>goto('maps'));
+  await page.locator('[data-token="qa-baker"]').hover();
+  assert.match(await pop.innerText(),/Bramble Crust/);
+  assert.equal(await pop.getByRole('button',{name:/Open NPC: Bramble Crust/}).count(),1);
+  assert.equal(await pop.getByRole('button',{name:/Visit shop/}).count(),1);
+  await page.evaluate(()=>{const ms=mapState();ms.active='caper-frozen-berry-orthographic-v1';adventurePreviewIndex=3;render()});
+  await page.locator('[data-token="qa-mite"]').hover();
+  assert.match(await pop.innerText(),/AC 12/);
+  assert.match(await pop.innerText(),/Offering crumbs succeeds without a roll/);
+  assert.equal(await pop.getByRole('button',{name:/Open encounter:/}).count(),1);
+  await page.locator('[data-dm-marker="qa-cue"]').hover();
+  assert.match(await pop.innerText(),/QA current encounter guidance/);
+  await page.evaluate(()=>{const ms=mapState();ms.active='home-hive-orthographic-v1';adventurePreviewIndex=0;ms.viewMode='player';render()});
+  assert.equal(await page.locator('.sh-map-activity').count(),0);
+  assert.equal(await pop.count(),0);
+  assert.equal(await page.evaluate(()=>JSON.stringify(livePlayerSnapshot()).includes('PINE-NEEDLE TOSS')),false);
+  await page.evaluate(()=>{mapState().viewMode='dm';db.adventureScriptDraft.scenes['a1-scene-01'].checks='FIREFLY LANTERN DANCE: changed DC 13';render()});
+  assert.equal(await activity.count(),0,'Removed game should not be recreated from archived rules');
+  await page.locator('#map-board [data-map-activity="dance"]').hover();
+  assert.match(await pop.innerText(),/changed DC 13/);
+  await page.evaluate(before=>{db=clone(before);save();goto('dashboard')},beforeInteraction);
+  console.log('PASS festival pins, saved rules, widened geometry, NPC/shop/encounter/script links, read-only navigation and player privacy');
+
 
   await page.evaluate(()=>{
    db.pcs=[
