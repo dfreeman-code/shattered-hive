@@ -1924,7 +1924,27 @@ async function guardedClick(p,locator){
   assert.match(await mp.locator('.merchant-page').innerText(),/Amber Marks, Shells and Seeds/);
   assert.equal(await mp.locator('#merchant-shop option').count(),10,'Ten named stores');
   assert.match(await mp.locator('.merchant-profile').innerText(),/Bramble Crust/);
-  assert.deepEqual(await mr(),merchantBefore,'Browsing stores is read-only');
+  assert.equal(await mp.getByRole('img',{name:'Portrait of Bramble Crust'}).count(),1);
+  const sprite=await mp.evaluate(async()=>{
+    const p=document.querySelector('[data-merchant-portrait="bakery"]');
+    const style=getComputedStyle(p,'::after');
+    const image=new Image();
+    const raw=style.backgroundImage;
+    image.src=raw.slice(5,-2);
+    await image.decode();
+    return {width:image.naturalWidth,height:image.naturalHeight,size:style.backgroundSize};
+  });
+  assert.deepEqual(sprite,{width:1448,height:1086,size:'400% 300%'},'Optimized original portrait image must actually decode');
+  const portraitPositions=[];
+  for(const id of ['bakery','workshop','apothecary','market','provisions','inn','tea','tools','weavers','food']){
+    await mp.locator('#merchant-shop').selectOption(id);
+    const art=mp.locator('[data-merchant-portrait="'+id+'"]');
+    assert.equal(await art.count(),1,'Each shop has one specific portrait');
+    portraitPositions.push(await art.evaluate(el=>getComputedStyle(el,'::after').backgroundPosition));
+  }
+  assert.equal(new Set(portraitPositions).size,10,'No duplicate portraits from sprite positions');
+  await mp.locator('#merchant-shop').selectOption('bakery');
+  assert.deepEqual(await mr(),merchantBefore,'Browsing stores and their portraits is read-only');
   assert.equal(await mp.locator('#merchant-start-am').inputValue(),'13');
   dismissMerchantConfirm=true;
   await mp.getByRole('button',{name:'Confirm opening balance'}).click();
@@ -1995,6 +2015,9 @@ async function guardedClick(p,locator){
   await mp.getByRole('button',{name:'Add shopkeeper to NPC directory'}).click();
   assert.equal((await mr()).npcs.filter(n=>n.id==='merchant-workshop').length,1);
   assert.equal(await mp.getByRole('button',{name:'View NPC record'}).count(),1);
+  await mp.evaluate(()=>goto('npcs'));
+  assert.equal(await mp.getByRole('img',{name:'Portrait of Tink Rootspanner'}).count(),1,'Registered shopkeeper has a directory portrait');
+  assert.equal(await mp.getByRole('img',{name:'Portrait of Bramble Crust'}).count(),1,'Canonical baker has a directory portrait');
   await mp.evaluate(()=>{const ms=mapState();mapArchiveActivateApproved(ms);ms.active='home-hive-orthographic-v1';ms.viewMode='dm';goto('maps');});
   const mapShop=mp.getByRole('region',{name:'DM map shops'});
   assert.equal(await mapShop.count(),1,'Home Hive links to merchants');
