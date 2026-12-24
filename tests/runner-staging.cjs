@@ -17,6 +17,7 @@ async function ready(){for(let i=0;i<60;i++){try{await new Promise((ok,no)=>http
    db.npcs=clone(VESPER_STORY_STARTERS.npcs);
    for(const s of SHMerchants.model.SHOPS.filter(s=>s.id!=='bakery'))db.npcs.push({id:s.npcId,name:s.keeper,species:s.species,role:'Shopkeeper — '+s.name,status:'Alive',notes:'QA secret merchant'});
    db.encounters=clone(CHRISTMAS_PREP_ENCOUNTERS);
+   db.sessions=[{id:'qa-session',name:'QA synthetic Session 1',status:'Planned'}];db.sessionCommandSessionId='qa-session';
    db.evergardenCommerce={version:1,purses:[{id:'qa-0',seeds:1234,items:[]}],stock:[{shop:'bakery',item:'honeycake',qty:7,price:13}],relationships:[],log:[]};
    db.combat={name:'QA',active:false,round:1,turn:0,participants:[],history:[]};
    const ms=mapState();ms.scenes=[mapApprovedHomeHivePreset(),mapTopDownFrostedRootsPreset(),mapTopDownMushroomPreset(),mapTopDownChristmasTreePreset(),mapTopDownFrozenBerryPreset(),mapTopDownThreeGlassDoorsPreset(),mapTopDownGiftPileMazePreset(),mapTopDownStarlightRootShrinePreset(),mapTopDownTinselBellPreset()];
@@ -115,6 +116,97 @@ async function ready(){for(let i=0;i<60;i++){try{await new Promise((ok,no)=>http
   assert.equal(home.tokens.filter(t=>t.name==='Bramble Crust').length,1);assert.equal(home.tokens.filter(t=>t.kind==='pc').length,6);
   assert.equal(berry.tokens.filter(t=>t.kind==='monster').length,2);assert.equal(shrine.tokens.filter(t=>t.kind==='monster').length,1);assert(!maze.tokens.some(t=>t.kind==='monster'));assert.equal(tree.tokens.find(t=>t.ref==='qa-0').x,2);assert.equal(tree.tokens.find(t=>t.ref==='qa-0').y,2);
   assert(berry.tokens.filter(t=>t.kind==='monster').every(t=>t.showToPlayers===false&&!t.combatantId));assert(berry.dmMarkers.every(t=>typeof t.scriptScene==='number'));
+  // Cross-system rehearsal: trade with a staged merchant, stage combatants,
+  // link them to the already placed hidden creatures, and verify the TV projection.
+  const protectedPrep=await page.evaluate(()=>JSON.stringify([db.pcs,db.npcs,db.adventureScriptDraft,db.christmasPrologueDraft,db.encounters,db.sessions]));
+  await page.evaluate(()=>SHMerchants.open('bakery','qa-0'));
+  await page.locator('#merchant-buy-item').selectOption('honeycake');
+  await page.locator('#merchant-buy-qty').fill('2');
+  const commerceBefore=await page.evaluate(()=>JSON.stringify(db.evergardenCommerce));
+  accept=false;await page.evaluate(()=>SHMerchants.checkout());accept=true;
+  assert.equal(await page.evaluate(()=>JSON.stringify(db.evergardenCommerce)),commerceBefore);
+  await page.evaluate(()=>SHMerchants.checkout());
+  const bought=await page.evaluate(()=>{const s=SHMerchants.model.campaignState(db);return {p:SHMerchants.model.purse(s,'qa-0'),stock:SHMerchants.model.stock(s,'bakery','honeycake')}});
+  assert.equal(bought.p.seeds,1208);assert.equal(bought.stock.qty,5);
+  await page.locator('#merchant-sell-item').selectOption('honeycake');
+  await page.locator('#merchant-sell-qty').fill('1');
+  await page.evaluate(()=>SHMerchants.checkout());
+  const sold=await page.evaluate(()=>{const s=SHMerchants.model.campaignState(db);return {p:SHMerchants.model.purse(s,'qa-0'),stock:SHMerchants.model.stock(s,'bakery','honeycake')}});
+  assert.equal(sold.p.seeds,1214);assert.equal(sold.stock.qty,6);
+  // The entire transaction must roll back if local persistence fails.
+  const tradeSaved=await page.evaluate(()=>JSON.stringify(db.evergardenCommerce));
+  await page.locator('#merchant-buy-item').selectOption('honeycake');await page.locator('#merchant-buy-qty').fill('1');
+  await page.evaluate(()=>{window.qaStorage=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k===KEY)throw Error('QA quota');return window.qaStorage.call(this,k,v)}});
+  await page.evaluate(()=>SHMerchants.checkout());await page.evaluate(()=>Storage.prototype.setItem=window.qaStorage);
+  assert.equal(await page.evaluate(()=>JSON.stringify(db.evergardenCommerce)),tradeSaved);
+  console.log('PASS: staged bakery, cancelled/confirmed purchase, sale, purse/stock arithmetic and atomic failed trade');
+  await page.evaluate(()=>{goto('runner');christmasIntroSelection=null;adventurePreviewIndex=3;adventureReadMode=true;render()});
+  await page.getByRole('button',{name:'Assisted Combat',exact:true}).click();
+  await page.locator('#ar-combat-enemy-count').selectOption('2');
+  await page.locator('#ar-combat-include-party').check();await page.locator('#ar-combat-confirm').check();
+  await page.getByRole('button',{name:'Stage selected combatants',exact:true}).click();
+  const stagedCombat=await page.evaluate(()=>clone(db.combat));
+  assert.equal(stagedCombat.active,false);assert.equal(stagedCombat.participants.length,8);
+  const mites=stagedCombat.participants.filter(p=>!p.pcId);
+  await page.evaluate(id=>{const ms=mapState();ms.active=id;ms.viewMode='dm';ms.fogTool='off';goto('maps')},BERRY);
+  await page.locator('.map-tactical-toggle').first().click();
+  const tactics=page.getByRole('region',{name:'Tactical combat tools'});
+  const miteTokens=berry.tokens.filter(t=>t.kind==='monster').sort((a,b)=>a.name.localeCompare(b.name));
+  await page.evaluate(id=>mapSelect(id),miteTokens[1].id);
+  await tactics.getByLabel('Unplaced combatant').selectOption(mites[0].id);
+  assert(await tactics.getByRole('button',{name:'Place on map',exact:true}).isDisabled());
+  assert(await tactics.getByRole('button',{name:'Link selected token',exact:true}).isDisabled());
+  const preLink=await getMap(BERRY);
+  await page.evaluate(id=>{mapTacticalPlace(db.combat.participants.find(p=>p.id===id),1,1);mapTacticalLink()},mites[0].id);
+  assert.deepEqual(await getMap(BERRY),preLink);
+  for(let i=0;i<2;i++){
+   await page.evaluate(id=>mapSelect(id),miteTokens[i].id);
+   await tactics.getByLabel('Unplaced combatant').selectOption(mites[i].id);
+   assert(await tactics.getByRole('button',{name:'Place on map',exact:true}).isDisabled());
+   if(i===0){accept=false;await tactics.getByRole('button',{name:'Link selected token',exact:true}).click();accept=true;assert.deepEqual(await getMap(BERRY),preLink)}
+   await tactics.getByRole('button',{name:'Link selected token',exact:true}).click();
+  }
+  const linked=await getMap(BERRY);
+  assert.equal(linked.tokens.length,preLink.tokens.length);
+  assert.deepEqual(linked.tokens,preLink.tokens.map(t=>t.id===miteTokens[0].id?{...t,combatantId:mites[0].id}:t.id===miteTokens[1].id?{...t,combatantId:mites[1].id}:t));
+  assert.deepEqual(await page.evaluate(()=>db.combat),stagedCombat);
+  // A real move followed by the tactical Undo restores position, fog and history.
+  const pcBefore=await page.evaluate(()=>{const m=currentMap();return {map:clone(m),history:clone(mapState().history)}});
+  await page.evaluate(()=>{const t=currentMap().tokens.find(t=>t.kind==='pc');mapMove(t,t.x===1?2:1,1)});
+  await tactics.getByRole('button',{name:'Undo last move',exact:true}).click();
+  assert.deepEqual(await page.evaluate(()=>({map:clone(currentMap()),history:clone(mapState().history)})),pcBefore);
+  await page.evaluate(id=>{goto('combat');combatUpdate(id,'hp',-4)},mites[0].id);
+  assert.equal(await page.evaluate(id=>db.combat.participants.find(p=>p.id===id).hp,mites[0].id),0);
+  await page.evaluate(id=>{combatUpdate(id,'hp',999);combatUpdate(id,'maxHp',3)},mites[0].id);
+  assert.deepEqual(await page.evaluate(id=>{const p=db.combat.participants.find(p=>p.id===id);return [p.hp,p.maxHp]},mites[0].id),[3,3]);
+  await page.evaluate(()=>{combatSort();combatNext();combatInitiativeSetTvVisible(true);const m=currentMap();m.fogVision2=false;m.revealed=Array.from({length:2400},(_,i)=>i);m.playerShared=true;save()});
+  const projection=await page.evaluate(()=>livePlayerSnapshot());assert.equal(projection.initiative.order.length,8);assert.equal(projection.initiative.order.filter(p=>p.name==='Opponent').length,2);
+  assert(!JSON.stringify(projection).includes('Snow-Tuft Mite'));assert(!projection.scene.tokens.some(t=>miteTokens.some(q=>q.id===t.id)));
+  assert.equal(await page.evaluate(()=>JSON.stringify([db.pcs,db.npcs,db.adventureScriptDraft,db.christmasPrologueDraft,db.encounters,db.sessions])),protectedPrep);
+  await page.evaluate(()=>{goto('runner');christmasIntroSelection=null;adventurePreviewIndex=3;adventureReadMode=true;render()});
+  if(!(await page.locator('.dm-journal').getAttribute('open')!==null))await page.locator('.dm-journal summary').click();
+  await page.locator('#dm-journal-kind').selectOption('choice');
+  await page.locator('#dm-journal-text').fill('QA synthetic choice: the party negotiated a safe crossing.');
+  await page.getByRole('button',{name:'Record Event',exact:true}).click();
+  if(!(await page.locator('.dm-journal').getAttribute('open')!==null))await page.locator('.dm-journal summary').click();
+  await page.getByRole('button',{name:'Preview Recap',exact:true}).click();
+  await page.getByRole('button',{name:'Approve Recap',exact:true}).click();
+  assert.equal(await page.evaluate(()=>dmJournalData('qa-session').approved),null);
+  await page.locator('#dm-journal-approve').check();
+  await page.getByRole('button',{name:'Approve Recap',exact:true}).click();
+  const recap=await page.evaluate(()=>dmJournalData('qa-session').approved.text);
+  assert.match(recap,/QA synthetic choice/);assert(!recap.includes('QA approved welcome'));
+  assert(!JSON.stringify(await page.evaluate(()=>livePlayerSnapshot())).includes('QA synthetic choice'));
+  await page.reload({waitUntil:'domcontentloaded'});
+  assert.equal(await page.evaluate(()=>dmJournalData('qa-session').approved.text),recap);
+  assert.equal(await page.evaluate(()=>db.sessions.find(s=>s.id==='qa-session').status),'Planned');
+  assert.equal(await page.evaluate(()=>JSON.stringify(db.evergardenCommerce)),tradeSaved);
+  assert.equal(await page.evaluate(()=>db.combat.active),true);
+  assert.equal(await page.evaluate(()=>livePlayerSnapshot().initiative),null);
+  assert.equal((await getMap(BERRY)).tokens.filter(t=>t.kind==='monster'&&t.combatantId&&!t.showToPlayers).length,2);
+  console.log('PASS: assisted combat linked existing staged enemies without duplication, cancelled and wrong links blocked, move undo, bounded HP, initiative and hidden enemy privacy, synthetic reload');
+  // Restore only the synthetic rehearsal baseline for the independent lock tests below.
+  await page.evaluate(({id,combat,before})=>{db.combat={...combat,participants:[],history:[]};db.maps.scenes[db.maps.scenes.findIndex(m=>m.id===id)]=before;goto('runner');adventureReadMode=true;save()},{id:BERRY,combat:{name:'QA',active:false,round:1,turn:0},before:berry});
   // Locked scene remains locked after a deliberately removed token; no recreation.
   await page.evaluate(id=>{const m=db.maps.scenes.find(m=>m.id===id);m.tokens=m.tokens.filter(t=>t.name!=='Snow-Tuft Mite 2');save()},BERRY);await open('a1-scene-04');assert.match(await layer('encounters').innerText(),/Placed · locked · 1 not verified/);assert(await place.isDisabled());await close();
   assert.equal((await getMap(BERRY)).tokens.filter(t=>t.kind==='monster').length,1);

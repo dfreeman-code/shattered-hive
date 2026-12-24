@@ -3801,7 +3801,7 @@ function combatLog(message){let c=combatState();c.history.unshift({id:uid(),time
 function combatAddPC(id){let pc=db.pcs.find(x=>x.id===id);if(!pc)return;let sh=pc.sheet||{},hp=Number(sh.maxHp??pc.maxHp??pc.hp??10),current=Number(sh.currentHp??pc.hp??hp);combatState().participants.push({id:uid(),pcId:pc.id,name:pc.name,kind:'PC',init:0,hp:current,maxHp:hp,ac:Number(sh.ac??pc.ac??10),conditions:[],notes:''});combatLog('Added '+pc.name);save();render()}
 function combatAddPreset(key){let p=christmasCombatPreset(key);if(!p)return;combatState().participants.push({...p,id:uid(),maxHp:p.hp,conditions:[],notes:''});combatLog('Added '+p.name);save();render()}
 function combatAddCustom(){let n=prompt('Combatant name');if(!n||!n.trim())return;let hp=Number(prompt('Maximum HP','10'));if(!Number.isFinite(hp)||hp<1)return alert('Enter a valid positive HP value.');let ac=Number(prompt('Armor Class','12'));if(!Number.isFinite(ac)||ac<0)return;combatState().participants.push({id:uid(),name:n.trim(),kind:'Enemy',hp,maxHp:hp,ac,init:0,conditions:[],notes:''});combatLog('Added '+n.trim());save();render()}
-function combatUpdate(id,key,value){let x=combatState().participants.find(p=>p.id===id);if(!x)return;if(['init','hp','maxHp','ac'].includes(key)){value=Number(value);if(!Number.isFinite(value))return;if(key==='maxHp'&&value<1)return;if(key==='hp')value=Math.min(value,x.maxHp);if(key==='ac'&&value<0)return}x[key]=value;save();render()}
+function combatUpdate(id,key,value){let x=combatState().participants.find(p=>p.id===id);if(!x)return;if(['init','hp','maxHp','ac'].includes(key)){value=Number(value);if(!Number.isFinite(value))return;if(key==='maxHp'&&value<1)return;if(key==='hp')value=Math.max(0,Math.min(value,x.maxHp));if(key==='ac'&&value<0)return}x[key]=value;if(key==='maxHp')x.hp=Math.max(0,Math.min(Number(x.hp)||0,value));save();render()}
 function combatDamage(id,amount){let c=combatState(),x=c.participants.find(p=>p.id===id);if(!x)return;let before=x.hp;x.hp=Math.min(x.maxHp,Math.max(0,x.hp-amount));combatLog(x.name+(amount>=0?' took '+amount+' damage':' healed '+(-amount)+' HP')+' ('+before+' → '+x.hp+')');save();render()}
 function combatCustomHP(id,heal){let n=Number(prompt(heal?'Heal how many HP?':'Deal how many damage?','5'));if(!Number.isFinite(n)||n<0)return;combatDamage(id,heal?-n:n)}
 function combatToggleCondition(id,condition){let x=combatState().participants.find(p=>p.id===id);if(!x)return;x.conditions=x.conditions||[];let had=x.conditions.includes(condition);x.conditions=had?x.conditions.filter(y=>y!==condition):[...x.conditions,condition];combatLog(x.name+(had?' lost ':' gained ')+condition);save();render()}
@@ -4668,7 +4668,12 @@ function mapTacticalSetMode(mode){
  mapTacticalCancel();
  if(mode&&(mapState().fogTool!=='off'||mapInspectPanMode)){mapTacticalMessage='Choose Move tokens and turn Pan off first.';mapTacticalRefresh();return}
  if(['measure','range'].includes(mode)&&!mapTacticalSelected()){mapTacticalMessage='Select a token first.';mapTacticalRefresh();return}
- if(mode==='place'&&!mapTacticalParticipants(currentMap()).some(p=>p.id===mapTacticalCombatant)){mapTacticalMessage='Choose an unplaced combatant first.';mapTacticalRefresh();return}
+ if(mode==='place'){
+  const m=currentMap(),chosen=mapTacticalParticipants(m).find(p=>p.id===mapTacticalCombatant);
+  if(!chosen){mapTacticalMessage='Choose an unplaced combatant first.';mapTacticalRefresh();return}
+  const issue=window.SHStaging?.combatPlacementIssue?.(m,chosen);
+  if(issue){mapTacticalMessage=issue;mapTacticalRefresh();return}
+ }
  mapTacticalMode=mode;
  mapTacticalRefresh();
 }
@@ -4690,6 +4695,7 @@ function mapTacticalLink(){
  if(!mapTacticalDm())return;
  const m=currentMap(),t=mapTacticalSelected(),p=mapTacticalParticipants(m).find(p=>p.id===mapTacticalCombatant);
  if(!t||t.kind==='pc'||!p||p.pcId||(db.combat?.participants||[]).some(q=>q.id===t.combatantId))return;
+ const issue=window.SHStaging?.combatLinkIssue?.(m,p,t);if(issue){mapTacticalMessage=issue;mapTacticalRefresh();return}
  if(!confirm('Link the selected map token to '+String(p.name||'this combatant')+'? No combat or visibility changes.'))return;
  const had=Object.hasOwn(t,'combatantId'),before=t.combatantId;t.combatantId=p.id;
  if(!save()){if(had)t.combatantId=before;else delete t.combatantId;return}
@@ -4699,6 +4705,7 @@ function mapTacticalPlace(p,x,y){
  if(!mapTacticalDm()||!p)return;
  const m=currentMap(),ms=mapState();
  if(!mapTacticalParticipants(m).some(q=>q.id===p.id))return;
+ const issue=window.SHStaging?.combatPlacementIssue?.(m,p);if(issue){mapTacticalMessage=issue;mapTacticalRefresh();return}
  if(mapTacticalOverlaps(m,x,y,1)){mapTacticalMessage='That square is occupied. Choose another square.';mapTacticalRefresh();return}
  const pc=p.pcId?db.pcs.find(q=>q.id===p.pcId):null;
  if(p.pcId&&!pc){mapTacticalMessage='The linked character is unavailable.';mapTacticalRefresh();return}
@@ -4747,6 +4754,7 @@ function mapTacticalReadout(){
 function mapTacticalPanelHtml(){
  if(!mapTacticalOpen||!mapTacticalDm())return '';
  const m=currentMap(),t=mapTacticalSelected(),ps=mapTacticalParticipants(m),chosen=ps.find(x=>x.id===mapTacticalCombatant),linked=t?(db.combat?.participants||[]).findIndex(p=>mapTacticalParticipantToken(p,t,m)):-1;
+ const placementIssue=chosen?window.SHStaging?.combatPlacementIssue?.(m,chosen):'',linkIssue=chosen&&t?window.SHStaging?.combatLinkIssue?.(m,chosen,t):'';
  const btn=(mode,label)=>'<button type="button" class="btn small secondary" aria-pressed="'+(mapTacticalMode===mode)+'" onclick="mapTacticalSetMode(&quot;'+mode+'&quot;)">'+label+'</button>';
  return '<section class="map-tactical-panel card" aria-label="Tactical combat tools"><div class="map-tactical-heading"><h3>Tactical tools</h3><button class="btn small secondary" aria-label="Close tactical tools" onclick="mapTacticalToggle()">✕</button></div>'+
  '<p class="map-tactical-selected">'+(t?'Selected: <b>'+esc(tokenLabel(t))+'</b>'+(linked>=0?' · Combatant #'+(linked+1):''):'No token selected')+'</p>'+
@@ -4755,8 +4763,9 @@ function mapTacticalPanelHtml(){
  '<p class="map-tactical-readout" role="status">'+esc(mapTacticalReadout())+'</p>'+
  (t&&t.kind!=='pc'?'<label>Creature footprint <select aria-label="Creature footprint" onchange="mapTacticalSetFootprint(this.value)">'+[1,2,3,4].map(n=>'<option value="'+n+'"'+(mapFootprint(t,m)===n?' selected':'')+'>'+n+' × '+n+' cells</option>').join('')+'</select></label>':'')+
  '<label>Unplaced encounter combatant <select aria-label="Unplaced combatant" onchange="mapTacticalSetCombatant(this.value)"><option value="">Choose combatant…</option>'+ps.map(p=>'<option value="'+esc(p.id)+'"'+(p.id===mapTacticalCombatant?' selected':'')+'>#'+((db.combat?.participants||[]).indexOf(p)+1)+' · '+esc(p.name||'Combatant')+'</option>').join('')+'</select></label>'+
- '<div class="map-tactical-actions"><button class="btn small secondary" onclick="mapTacticalSetMode(&quot;place&quot;)" aria-pressed="'+(mapTacticalMode==='place')+'" '+(!chosen?'disabled':'')+'>Place on map</button>'+
- '<button class="btn small secondary" onclick="mapTacticalLink()" '+(!chosen||chosen.pcId||!t||t.kind==='pc'||(db.combat?.participants||[]).some(q=>q.id===t.combatantId)?'disabled':'')+'>Link selected token</button></div>'+
+ '<div class="map-tactical-actions"><button class="btn small secondary" onclick="mapTacticalSetMode(&quot;place&quot;)" aria-pressed="'+(mapTacticalMode==='place')+'" '+(!chosen||placementIssue?'disabled':'')+'>Place on map</button>'+
+ '<button class="btn small secondary" onclick="mapTacticalLink()" '+(!chosen||chosen.pcId||!t||t.kind==='pc'||linkIssue||(db.combat?.participants||[]).some(q=>q.id===t.combatantId)?'disabled':'')+'>Link selected token</button></div>'+
+ (placementIssue||linkIssue?'<p class="map-tactical-identity-note" role="status">'+esc([placementIssue,linkIssue].filter(Boolean).join(' '))+'</p>':'')+
  '<button class="btn small secondary" onclick="mapTacticalUndo()" '+(!mapTacticalUndoValid()?'disabled':'')+'>Undo last move</button><small>Undo is available only while that map and movement history are unchanged.</small></section>';
 }
 function mapTacticalControl(){
