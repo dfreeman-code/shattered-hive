@@ -87,11 +87,94 @@
    return {note,error:'Canonical hero identity is missing, inactive or ambiguous. Review the character directory; no partial party will be suggested.'};
   return {note,image:'assets/maps/'+file+'-approved-top-down.webp',entries:indices.map((i,n)=>({kind:'pc',ref:heroes[n].id,x:cells[n][0],y:cells[n][1],canonicalHero:i}))};
  }
+ // Phase 5C: NPC starts are independent from player/manual layouts. Read
+ // the authoritative shop catalog and starter NPC identities; never create
+ // directory entries, change merchant state or infer a character's rescue.
+ const SHOP_STARTS={
+  bakery:['home','market-row',11,27],workshop:['home','crafters-circle',34,24],
+  apothecary:['home','herbal-gardens',30,15],market:['home','market-row',12,28],
+  provisions:['home','provision-storehouse',9,35],inn:['home','hollow-inn',33,35],
+  tea:['market','tea-stall',26,17],tools:['market','tool-merchants',13,35],
+  weavers:['market','weavers',28,26],food:['market','mushroom-food',9,20]
+ };
+ const npcStart=(key,x,y)=>({key,x,y});
+ const shopStarts=site=>Object.entries(SHOP_STARTS).filter(([,v])=>v[0]===site).map(([id,v])=>npcStart('shop:'+id,v[2],v[3]));
+ const storyNpc=(id,x,y)=>npcStart('story:vesper-'+id,x,y);
+ const NPC_SCENES={
+  'intro:gathering':['home',[storyNpc('maribel',21,37)],'Optional gathering: Mayor Maribel waits on the plaza approach.'],
+  'a1-scene-01':['home',[storyNpc('maribel',21,37),npcStart('shop:bakery',11,27)],'Optional welcome: Maribel at the plaza and Bramble by Market Row. The welcome needs no battlemap.'],
+  'a1-scene-02':['tree',[storyNpc('tilly',21,39)],'Optional scout staging: Tilly Quickstep finds the first evidence; stage on the dry southern tree trail without revealing a culprit.'],
+  'a1-scene-03':['tree',[storyNpc('luma',32,28)],'Luma waits on the eastern root trail. Keep hidden until the rescue scene is revealed; no rescue is assumed.'],
+  'a1-scene-04':['berry',[storyNpc('luma',26,13)],'Only if Luma actually accompanies the party from Scene 3: stage her on the dry northern path.', 'Luma is accompanying the party as a result of the actual Scene 3 choices.'],
+  'a1-scene-06':['maze',[storyNpc('pip',26,48)],'Pip Thistledown waits in the lower sheltered aisle; keep hidden until the conversation. No hostile encounter or confession is assumed.'],
+  'a1-scene-09':['tree',[storyNpc('maribel',20,39)],'Maribel can speak with the heroes on the dry tree approach. No festival outcome is assumed.'],
+  'a1-scene-10':['shrine',[storyNpc('maribel',21,33)],'Only if Maribel is present for the closing narration: stage her beside the central approach.', 'Mayor Maribel is actually present for the closing narration.']
+ };
+ function npcDefinition(key){
+  if(typeof key!=='string')return null;
+  if(key.startsWith('shop:')){
+   const id=key.slice(5),start=SHOP_STARTS[id],shops=(root.SHMerchants?.model?.SHOPS||[]).filter(s=>s.id===id);
+   if(!Object.hasOwn(SHOP_STARTS,id)||shops.length!==1||shops[0].site!==start[0]||shops[0].place!==start[1])return null;
+   const s=shops[0];return {id:s.npcId,name:s.keeper,species:s.species,role:'Shopkeeper — '+s.name,shop:s.name};
+  }
+  if(key.startsWith('story:')){
+   const id=key.slice(6);
+   // Only the named noncombatant identities actually relevant to this phase.
+   if(!['vesper-maribel','vesper-tilly','vesper-luma','vesper-pip'].includes(id))return null;
+   const matches=VESPER_STORY_STARTERS.npcs.filter(n=>n.id===id);
+   return matches.length===1?matches[0]:null;
+  }
+  return null;
+ }
+ function npcRecord(npcs,key){
+  const def=npcDefinition(key);
+  if(!def)return {name:key,error:'Reviewed catalog entry unavailable'};
+  const names=npcs.filter(n=>heroKey(n.name)===heroKey(def.name)),ids=npcs.filter(n=>n.id===def.id);
+  const result={name:def.name,shop:def.shop};
+  if(!names.length&&!ids.length)return {...result,error:def.shop?'Not registered — add via Shops & Merchants first':'Not in NPC directory'};
+  if(names.length!==1||ids.length>1||(ids.length===1&&ids[0]!==names[0]))return {...result,error:'NPC identity is ambiguous or renamed'};
+  const n=names[0];
+  // The merchant system supports pre-existing same-name directory records.
+  // Only accept a noncanonical ID when the exact role and species also match.
+  const storyBaker=key==='shop:bakery'&&norm(n.role)==='village baker';
+  if(!n.id||typeof n.id!=='string'||npcs.filter(p=>p.id===n.id).length!==1||norm(n.species)!==norm(def.species)||(n.id!==def.id&&norm(n.role)!==norm(def.role)&&!storyBaker))
+   return {...result,error:'NPC record does not match the reviewed identity'};
+  if(norm(n.status)!=='alive')return {...result,error:'NPC is not marked Alive'};
+  return {...result,record:n};
+ }
+ const isNpcScope=scope=>scope.startsWith('npc:');
+ function npcRecipe(m,scope,npcs){
+  if(!isNpcScope(scope))return null;
+  const scene=scope.slice(4);
+  let recipe;
+  if(scene==='map'){
+   const site=m.id===ART.home[0]?'home':m.id===ART.market[0]?'market':'';
+   if(site)recipe=[site,shopStarts(site),'Merchant starting positions near their established shops and walkable stall approaches. No commerce or introductions are recorded.'];
+  }else recipe=NPC_SCENES[scene];
+  if(!recipe)return null;
+  const [art,starts,note,conditional]=recipe,[id,asset,file]=ART[art];
+  if(m.id!==id)return null;
+  if(scene.startsWith('a1-scene-')){
+   const i=ADVENTURE_ONE_SCENES.findIndex((_,i)=>adventureSceneId(i)===scene);
+   if(i<0||(adventureRunnerMapId(i)!==m.id&&!(i===0&&!adventureRunnerHasMapOverride(i)&&!adventureRunnerMapId(i)&&m.id===ART.home[0])))return null;
+  }
+  if(m.cols!==40||m.rows!==60||m.asset!==asset||m.imageData||m.wideSidesV1||m.territoryV1||m.verticalJourneyV1||mapWorldArt(m))return {note,error:'Artwork or grid geometry changed. Use manual NPC staging.'};
+  const missing=[],entries=[],seen=new Set();
+  for(const {key,x,y} of starts){
+   const result=npcRecord(npcs,key);
+   if(!result.record||seen.has(result.record.id)){missing.push(result.name+' — '+(result.error||'Duplicate NPC record'));continue}
+   seen.add(result.record.id);
+   entries.push({kind:'npc',ref:result.record.id,x,y,visible:false,canonicalNpc:key});
+  }
+  return {note,conditional,image:'assets/maps/'+file+'-approved-top-down.webp',entries,missing,error:entries.length?'':'No eligible registered NPCs. Review the directory or add shopkeepers using Shops & Merchants.'};
+ }
  const records=()=>({pcs:db.pcs||[],npcs:db.npcs||[]});
  function scopes(m){
-  return [{id:'map',name:'Map default (not a story assignment)'},
+  const base=[{id:'map',name:'Map default (not a story assignment)'},
    ...christmasIntroDescriptors().map(i=>({id:'intro:'+i.id,name:i.title+' (manual map choice)'})),
    ...ADVENTURE_ONE_SCENES.map((name,i)=>({id:adventureSceneId(i),name:'Scene '+(i+1)+' — '+name,map:adventureRunnerMapId(i),optional:i===0&&!adventureRunnerHasMapOverride(i)&&!adventureRunnerMapId(i)&&m.id===ART.home[0]})).filter(s=>s.map===m.id||s.optional).map(s=>s.optional?{...s,name:s.name+' (optional narrative map)'}:s)];
+  // Separate layouts allow NPC placement after an applied player layout is locked.
+  return [...base,...base.map(s=>({id:'npc:'+s.id,name:'NPCs & merchants — '+s.name}))];
  }
  function layouts(m){
   if(!Object.hasOwn(m,KEY))return [];
@@ -110,22 +193,25 @@
    if(linked&&!rec){invalid('Linked record no longer exists');continue}
    if(e.kind==='pc'&&['retired','deceased','away'].includes(norm(rec?.status))){invalid('Character is not active');continue}
    if(e.kind==='pc'&&Object.hasOwn(e,'canonicalHero')&&canonicalRecord(pcs,e.canonicalHero)?.id!==e.ref){invalid('Canonical hero identity changed or is ambiguous');continue}
+   if(e.kind==='npc'&&Object.hasOwn(e,'canonicalNpc')&&npcRecord(npcs,e.canonicalNpc).record?.id!==e.ref){invalid('Canonical NPC identity changed, is unavailable or ambiguous');continue}
    if(!norm(name)||(e.kind==='marker'&&!Object.hasOwn(markerTypes,e.type))){invalid('Missing name or marker category');continue}
    const identity=e.kind+':'+(linked?e.ref:e.kind==='marker'?e.type+':'+norm(name):norm(name));
    if(seen.has(identity)){invalid('Duplicate planned identity');continue}seen.add(identity);
    if(!Number.isInteger(e.x)||!Number.isInteger(e.y)||e.x<0||e.y<0||e.x>=mapCols(m)||e.y>=mapRows(m)){invalid('Outside playable grid');continue}
    const existing=e.kind==='marker'?markers.find(t=>t.stagingEntryId===e.id||(t.type===e.type&&norm(t.title)===norm(name))):
-    (m.tokens||[]).find(t=>t.stagingEntryId===e.id||(t.kind===e.kind&&(linked?t.ref===e.ref||(!t.ref&&(e.kind==='pc'?heroKey(t.name)===heroKey(name):norm(t.name)===norm(name))):norm(t.name)===norm(name))));
+    (m.tokens||[]).find(t=>t.stagingEntryId===e.id||(t.kind===e.kind&&(linked?t.ref===e.ref||(!t.ref&&((e.kind==='pc'||Object.hasOwn(e,'canonicalNpc'))?heroKey(t.name)===heroKey(name):norm(t.name)===norm(name))):norm(t.name)===norm(name))));
    if(existing){row.status='existing';row.reason='Already on map — keep current position';continue}
    if(e.kind==='pc'&&Object.hasOwn(e,'canonicalHero')&&(m.tokens||[]).some(t=>t.kind==='pc'&&t.ref&&t.ref!==e.ref&&heroKey(t.name)===heroKey(name))){invalid('Same hero name is linked to a different record; review existing token');continue}
+   if(e.kind==='npc'&&Object.hasOwn(e,'canonicalNpc')&&(m.tokens||[]).some(t=>t.kind==='npc'&&t.ref&&t.ref!==e.ref&&heroKey(t.name)===heroKey(name))){invalid('Same NPC name is linked to a different record; review existing token');continue}
    if(e.kind!=='marker'){
-    if(Object.hasOwn(e,'canonicalHero')&&mapWallCells(m).includes(e.y*mapCols(m)+e.x)){invalid('Starting square is a fog wall; choose a clear square');continue}
+    if((Object.hasOwn(e,'canonicalHero')||Object.hasOwn(e,'canonicalNpc'))&&mapWallCells(m).includes(e.y*mapCols(m)+e.x)){invalid('Starting square is a fog wall; choose a clear square');continue}
     const collision=occupied.some(t=>{const n=mapFootprint(t,m);return e.x>=t.x&&e.x<t.x+n&&e.y>=t.y&&e.y<t.y+n});
     if(collision){invalid('Square overlaps a token or planned token');continue}
     // Wall cells and DM guide markers are different: only actual tokens occupy a square.
     occupied.push({kind:e.kind,x:e.x,y:e.y});
-    if(Object.hasOwn(e,'canonicalHero')&&mapVisionEnabled(m))row.reason='Ready to add — live vision recalculates after confirmation';
-    else if(Object.hasOwn(e,'canonicalHero')&&Array.isArray(m.revealed)&&!m.revealed.includes(e.y*mapCols(m)+e.x))row.reason='Ready to add — hidden by current fog';
+    if(Object.hasOwn(e,'canonicalNpc')&&!e.visible)row.reason='Ready to add — DM-only until made visible';
+    else if((Object.hasOwn(e,'canonicalHero')||Object.hasOwn(e,'canonicalNpc'))&&mapVisionEnabled(m))row.reason='Ready to add — live vision recalculates after confirmation';
+    else if((Object.hasOwn(e,'canonicalHero')||Object.hasOwn(e,'canonicalNpc'))&&Array.isArray(m.revealed)&&!m.revealed.includes(e.y*mapCols(m)+e.x))row.reason='Ready to add — hidden by current fog';
    }
   }
   return rows;
@@ -161,6 +247,10 @@
    const draft=initialDraft(m,scope);editor.scope=scope;editor.draft=draft;editor.original=JSON.stringify(draft);editor.message='';draw();
   }catch(e){message(e.message)}
  }
+ function switchLayer(){
+  if(!editor)return;
+  setScope(isNpcScope(editor.scope)?editor.scope.slice(4):'npc:'+editor.scope);
+ }
  function message(msg){if(!editor)return;editor.message=msg;const node=editor.dialog.querySelector('#staging-message');if(node)node.textContent=msg}
  function open(){
   if(!dm())return;
@@ -187,9 +277,26 @@
    draw();
   }catch(e){message(e.message)}
  }
+ function loadNpcSuggested(){
+  try{
+   const m=editable();
+   if(!isNpcScope(editor.scope)||saved(m,editor.scope)||dirty()||editor.draft.entries.length)throw Error('Existing or edited layout protected. Choose an untouched NPC staging layout.');
+   const recipe=npcRecipe(m,editor.scope,records().npcs);
+   if(!recipe||recipe.error)throw Error(recipe?.error||'No reviewed NPC positions for this map and scene.');
+   const img=editor.dialog.querySelector('#staging-grid .map-custom-image');
+   if(!img||!img.complete||img.naturalWidth!==1024||img.naturalHeight!==1536||img.getAttribute('src')!==recipe.image)throw Error('Approved artwork is not ready. Wait for the map image or reopen staging.');
+   if(recipe.conditional&&!confirm('Prepare this optional layout? Place it only when this is true in play: '+recipe.conditional+' No story decision will be recorded.'))return;
+   if(recipe.missing.length&&!confirm('Load only '+recipe.entries.length+' eligible NPC(s)? '+recipe.missing.length+' unavailable NPC(s) will be omitted. The layout locks on placement; register missing shopkeepers first if you want the full roster.'))return;
+   current();
+   if(JSON.stringify(npcRecipe(m,editor.scope,records().npcs))!==JSON.stringify(recipe))throw Error('NPC roster changed. Review the suggestions again.');
+   editor.draft.entries=recipe.entries.map(e=>({id:uid(),...e}));
+   editor.message='Suggested NPC positions loaded into draft only. All start DM-only; choose visibility, save, then separately confirm placement.';
+   draw();
+  }catch(e){message(e.message)}
+ }
  function add(kind){
   try{
-   const m=editable(),d=editor.draft,dialog=editor.dialog;if(d.entries.length>=MAX)throw Error('Layout limit: '+MAX+' entries.');
+   const m=editable(),d=editor.draft,dialog=editor.dialog;if(isNpcScope(editor.scope)&&kind!=='npc')throw Error('This is an independent NPC layout. Use the original scene layout for other entries.');if(d.entries.length>=MAX)throw Error('Layout limit: '+MAX+' entries.');
    const x=Number(dialog.querySelector('#staging-column').value)-1,y=Number(dialog.querySelector('#staging-row').value)-1;
    if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=mapCols(m)||y>=mapRows(m))throw Error('Choose a valid column and row.');
    let e={id:uid(),kind,x,y};
@@ -242,6 +349,7 @@
  function saveLayout(){
   try{const m=editable(),d=editor.draft;if(!d.entries.length&&!saved(m,editor.scope))throw Error('Add at least one entry.');
    if(d.geometry!==signature(m))throw Error('Map geometry changed; revalidate coordinates first.');
+   if(isNpcScope(editor.scope)&&d.entries.some(e=>e.kind!=='npc'))throw Error('This layout accepts NPC entries only.');
    const r=records(),rows=plan(m,d.entries,r.pcs,r.npcs);
    // Occupied squares can be resolved later, but do not save invalid/missing/duplicate entries.
    if(rows.some(r=>r.status==='blocked'&&!r.reason.startsWith('Square overlaps')))throw Error('Correct blocked entries before saving.');
@@ -253,10 +361,12 @@
    if(dirty()||!saved(m,editor.scope))throw Error('Save the layout before placement.');
    if(db.combat?.active)throw Error('Placement is disabled during active combat.');
    if(d.geometry!==signature(m))throw Error('Map geometry changed; review and save before placing.');
+   if(isNpcScope(editor.scope)&&d.entries.some(e=>e.kind!=='npc'))throw Error('This layout accepts NPC entries only.');
    const r=records(),rows=plan(m,d.entries,r.pcs,r.npcs);
    if(!rows.length||rows.some(r=>r.status==='blocked'))throw Error('Resolve every blocked entry first. No tokens were changed.');
    const ready=rows.filter(r=>r.status==='ready');
-   if(!confirm('Place '+ready.length+' new token(s)/DM marker(s) on '+m.name+'? '+(rows.length-ready.length)+' existing entries will stay exactly where they are. This layout cannot be applied twice.'+(mapVisionEnabled(m)?' Live vision will recalculate normally; explored fog remains unchanged.':'')))return;
+   const condition=isNpcScope(editor.scope)&&d.entries.some(e=>Object.hasOwn(e,'canonicalNpc'))?NPC_SCENES[editor.scope.slice(4)]?.[3]:'';
+   if(!confirm((condition?'Only confirm if true in play: '+condition+'\n\n':'')+'Place '+ready.length+' new token(s)/DM marker(s) on '+m.name+'? '+(rows.length-ready.length)+' existing entries will stay exactly where they are. This layout cannot be applied twice.'+(mapVisionEnabled(m)?' Live vision will recalculate normally; explored fog remains unchanged.':'')))return;
    current();if(db.combat?.active)throw Error('Combat is now active.');
    // Recompute after confirmation to fail closed on stale state.
    const fresh=records(),checked=plan(m,d.entries,fresh.pcs,fresh.npcs);
@@ -275,19 +385,21 @@
   if(!editor)return;
   const m=editor.map,d=editor.draft,r=records(),locked=d.applied===true,rows=plan(m,d.entries,r.pcs,r.npcs),geometryChanged=d.geometry!==signature(m),blocked=rows.some(r=>r.status==='blocked');
   const suggested=canonicalRecipe(m,editor.scope,r.pcs),canSuggest=!!suggested&&!suggested.error&&!saved(m,editor.scope)&&!dirty()&&!d.entries.length&&!locked;
+  const npcMode=isNpcScope(editor.scope),npcSuggested=npcMode?npcRecipe(m,editor.scope,r.npcs):null,canNpcSuggest=!!npcSuggested&&!npcSuggested.error&&!saved(m,editor.scope)&&!dirty()&&!d.entries.length&&!locked;
   const disabled=locked?' disabled':'', options=arr=>'<option value="">Choose…</option>'+arr.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name||'Unnamed')+'</option>').join('');
   const position=(x,y,span=1)=>'left:'+((x+span/2)/mapCols(m)*100)+'%;top:'+((y+span/2)/mapRows(m)*100)+'%;width:'+(span/mapCols(m)*100)+'%;height:'+(span/mapRows(m)*100)+'%';
   const existing=m.tokens.map(t=>'<span class="staging-existing" title="'+esc(tokenLabel(t))+' — existing" style="'+position(t.x,t.y,mapFootprint(t,m))+'"></span>').join('');
   const dots=rows.map((r,i)=>r.status==='existing'||!Number.isInteger(r.entry.x)||!Number.isInteger(r.entry.y)||r.entry.x<0||r.entry.y<0||r.entry.x>=mapCols(m)||r.entry.y>=mapRows(m)?'':'<span class="staging-dot '+r.status+'" title="'+esc(r.name)+'" style="'+position(r.entry.x,r.entry.y)+'">'+(i+1)+'</span>').join('');
   editor.dialog.innerHTML='<div class="staging-header"><div><h2 id="staging-title">Scene staging</h2><p>'+esc(m.name)+' · '+mapCols(m)+' × '+mapRows(m)+' grid · DM only</p></div><button type="button" class="btn secondary" onclick="SHStaging.close()">Close</button></div>'+
-   '<label>Staging scene<select id="staging-scope" onchange="SHStaging.setScope(this.value)">'+scopes(m).map(s=>'<option value="'+esc(s.id)+'" '+(s.id===editor.scope?'selected':'')+'>'+esc(s.name)+'</option>').join('')+'</select></label>'+
+   '<label>Staging scene<select id="staging-scope" onchange="SHStaging.setScope(this.value)">'+scopes(m).map(s=>'<option value="'+esc(s.id)+'" '+(s.id===editor.scope?'selected':'')+'>'+esc(s.name)+'</option>').join('')+'</select></label><button type="button" class="btn secondary small" onclick="SHStaging.switchLayer()">'+(npcMode?'Switch to player / manual staging':'Switch to NPC &amp; merchant staging')+'</button>'+
    '<p class="staging-note">Preview and save starting positions without moving live tokens. Placement adds missing entries once; it never resets the map, reveals fog, starts combat or assigns a story map.</p>'+
    (suggested?'<div class="staging-note"><b>Suggested player starting positions</b><p>'+esc(suggested.note)+'</p>'+(suggested.error?'<p>'+esc(suggested.error)+'</p>':canSuggest?'<button type="button" class="btn secondary" onclick="SHStaging.loadSuggested()">Load suggested player positions</button>':'<p>Existing or edited layout protected; suggestions will not replace it.</p>')+'</div>':'')+
+   (npcMode?'<div class="staging-note"><b>Independent NPC and merchant staging</b><p>'+esc(npcSuggested?.note||'No named NPC has a reviewed starting position on this map and scene. Existing directory NPCs may be staged manually without assigning an identity to unnamed story characters.')+'</p>'+(npcSuggested?.missing?.length?'<p>Unavailable (not added automatically):</p><ul>'+npcSuggested.missing.map(n=>'<li>'+esc(n)+'</li>').join('')+'</ul>':'')+(npcSuggested?.error?'<p>'+esc(npcSuggested.error)+'</p>':canNpcSuggest?'<button type="button" class="btn secondary" onclick="SHStaging.loadNpcSuggested()">Load suggested NPC positions</button>':npcSuggested?'<p>Existing or edited NPC layout protected; suggestions will not replace it.</p>':'')+'<p>Suggested NPCs start DM-only. Check Visible on individual entries to show them when fog permits. Existing tokens and player layouts are not changed.</p></div>':'')+
    '<div class="staging-workspace"><div><div id="staging-grid" role="img" aria-label="DM staging preview: numbered planned positions, outlined existing tokens" style="width:min(100%,'+(64*mapCols(m)/mapRows(m)).toFixed(3)+'dvh);aspect-ratio:'+mapCols(m)+'/'+mapRows(m)+';--staging-cols:'+mapCols(m)+';--staging-rows:'+mapRows(m)+'"><div class="map-backdrop">'+mapCustomBackground(m,'dm')+'</div><div class="staging-grid-lines"></div>'+existing+dots+'</div><small>Outline = existing token · Number = planned entry · Red = blocked. Click the preview to choose a new entry’s square, or enter coordinates.</small></div>'+
    '<div class="staging-add"><label>Column<input id="staging-column" type="number" min="1" max="'+mapCols(m)+'" value="1"'+disabled+'></label><label>Row<input id="staging-row" type="number" min="1" max="'+mapRows(m)+'" value="1"'+disabled+'></label>'+
-   '<label>Existing PC<select id="staging-pc"'+disabled+'>'+options(r.pcs.filter(p=>!['Retired','Deceased','Away'].includes(p.status)))+'</select></label><button class="btn secondary" type="button" onclick="SHStaging.add(\'pc\')"'+disabled+'>Add PC to layout</button>'+
+   (npcMode?'':'<label>Existing PC<select id="staging-pc"'+disabled+'>'+options(r.pcs.filter(p=>!['Retired','Deceased','Away'].includes(p.status)))+'</select></label><button class="btn secondary" type="button" onclick="SHStaging.add(\'pc\')"'+disabled+'>Add PC to layout</button>')+
    '<label>Existing NPC<select id="staging-npc"'+disabled+'>'+options(r.npcs)+'</select></label><label class="staging-check"><input type="checkbox" id="staging-npc-visible"'+disabled+'> NPC visible when fog permits</label><button class="btn secondary" type="button" onclick="SHStaging.add(\'npc\')"'+disabled+'>Add NPC to layout</button>'+
-   '<label>Enemy / object name<input id="staging-name" maxlength="100"'+disabled+'></label><button class="btn secondary" type="button" onclick="SHStaging.add(\'monster\')"'+disabled+'>Add hidden enemy token</button><label>Private marker category<select id="staging-marker-type"'+disabled+'>'+Object.entries(markerTypes).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label><label>Private marker notes<textarea id="staging-notes" maxlength="8000" rows="2"'+disabled+'></textarea></label><button class="btn secondary" type="button" onclick="SHStaging.add(\'marker\')"'+disabled+'>Add DM-only marker</button></div></div>'+
+   (npcMode?'':'<label>Enemy / object name<input id="staging-name" maxlength="100"'+disabled+'></label><button class="btn secondary" type="button" onclick="SHStaging.add(\'monster\')"'+disabled+'>Add hidden enemy token</button><label>Private marker category<select id="staging-marker-type"'+disabled+'>'+Object.entries(markerTypes).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label><label>Private marker notes<textarea id="staging-notes" maxlength="8000" rows="2"'+disabled+'></textarea></label><button class="btn secondary" type="button" onclick="SHStaging.add(\'marker\')"'+disabled+'>Add DM-only marker</button>')+'</div></div>'+
    '<h3>Planned positions ('+rows.length+')</h3><div class="staging-list">'+(rows.map((r,i)=>'<div class="staging-row"><div><b>'+ (i+1)+'. '+esc(r.name)+'</b><small>'+esc(r.entry.kind)+' · '+(r.entry.kind==='pc'?'PC':r.entry.kind==='npc'&&r.entry.visible?'Visible when revealed':'Private')+' · '+esc(r.reason)+'</small></div><label>Col<input aria-label="Column for entry '+(i+1)+'" type="number" min="1" max="'+mapCols(m)+'" value="'+(Number.isInteger(r.entry.x)?r.entry.x+1:'')+'" onchange="SHStaging.change('+i+',\'x\',this.value)"'+disabled+'></label><label>Row<input aria-label="Row for entry '+(i+1)+'" type="number" min="1" max="'+mapRows(m)+'" value="'+(Number.isInteger(r.entry.y)?r.entry.y+1:'')+'" onchange="SHStaging.change('+i+',\'y\',this.value)"'+disabled+'></label>'+(r.entry.kind==='npc'?'<label class="staging-check"><input aria-label="NPC visibility for entry '+(i+1)+'" type="checkbox" '+(r.entry.visible?'checked':'')+' onchange="SHStaging.change('+i+',\'visible\',this.checked)"'+disabled+'> Visible</label>':'')+'<button class="btn small danger" aria-label="Remove entry '+(i+1)+'" onclick="SHStaging.remove('+i+')"'+disabled+'>Remove</button></div>').join('')||'<p>No starting positions saved for this scene.</p>')+'</div>'+
    (geometryChanged?'<p class="staging-note">Map geometry changed. Review all positions before placement.</p><button class="btn secondary" onclick="SHStaging.rebase()"'+disabled+'>Revalidate geometry</button>':'')+
    '<p id="staging-message" role="status">'+esc(editor.message||(locked?'Already placed — this layout is locked.':db.combat?.active?'Active combat: placement disabled.':''))+'</p><div class="staging-actions"><button type="button" class="btn secondary" onclick="SHStaging.saveLayout()"'+(locked||!dirty()||(!rows.length&&!saved(m,editor.scope))||geometryChanged?' disabled':'')+'>Save layout</button><button type="button" class="btn" onclick="SHStaging.apply()"'+(locked||dirty()||!saved(m,editor.scope)||!rows.length||blocked||geometryChanged||db.combat?.active?' disabled':'')+'>Confirm placement</button></div>';
@@ -300,6 +412,6 @@
   if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close()}
   else if(e.key.startsWith('Arrow')&& !['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName))e.stopImmediatePropagation();
  },true);
- root.SHStaging={open,close,setScope,loadSuggested,add,change,remove,rebase,saveLayout,apply,
+ root.SHStaging={open,close,setScope,switchLayer,loadSuggested,loadNpcSuggested,add,change,remove,rebase,saveLayout,apply,
   control:()=>'<button class="btn secondary small" type="button" onclick="SHStaging.open()">Scene staging</button>'};
 })(window);
