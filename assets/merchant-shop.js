@@ -45,6 +45,202 @@ const GOODS={
  grandcommission:['Grand artisan commission',50000,'Late-campaign customization; effects require DM approval.',12],
  rareseed:['Rare garden seed collection',20000,'Late-campaign garden upgrade material; no automatic effect.',12]
 };
+// Read-only item reference; ordinary items follow 2024 D&D rules where stated.
+// Reference: https://www.dndbeyond.com/sources/dnd/br-2024/equipment
+const ITEM_DETAILS={
+ "honeycake": [
+  "A little cake of baked seed flour glazed with golden honey and fragrant flower dust.",
+  "Share it at a festival, offer one to a friend or enjoy a quiet snack.",
+  "Ordinary food; no healing, inspiration or temporary hit points by itself."
+ ],
+ "tea": [
+  "A steaming acorn-cup of garden-leaf tea sweetened with a drop of dew.",
+  "Warm up on a chilly evening or linger at the stall to talk with locals.",
+  "A roleplay drink, not a potion; no healing, resistance or check bonus."
+ ],
+ "stew": [
+  "A thick, savory bowl of mushroom pieces, root shavings and aromatic herbs.",
+  "Eat a filling meal at the inn or market before heading out.",
+  "Ordinary meal; no automatic hit point recovery or rest benefits."
+ ],
+ "ration": [
+  "A leaf-wrapped bundle of dried berries, seeds and preserved mushrooms.",
+  "Carry one packet for each day of travel when meals are unavailable.",
+  "One day of provisions for one hero. Eating it does not restore hit points."
+ ],
+ "room": [
+  "A sheltered guest nook in the inn with soft moss bedding and a quiet place to stow gear.",
+  "Arrange lodging for the night, then tell the DM when the party settles down to rest.",
+  "Purchasing lodging does not complete a rest; normal rest conditions and effects apply."
+ ],
+ "dagger": [
+  "A sharpened thorn bound into a twig handle, light enough to conceal or throw.",
+  "Use it in close combat, throw it at a target, or perform ordinary cutting tasks.",
+  "Standard dagger: 1d4 piercing damage; Finesse, Light, Thrown (20/60 feet). Nick mastery only if the hero can use it. No poison."
+ ],
+ "shield": [
+  "A tough acorn cap reinforced with tiny bark ribs and a woven grip.",
+  "Wield it with a free hand to guard against incoming attacks.",
+  "Standard shield: +2 AC while equipped and properly trained. Not magical; equipment changes are manual."
+ ],
+ "arrow": [
+  "Twenty straight nettle stems with sharpened tips and tiny leaf fletching.",
+  "Load them into a compatible bow before firing; track ammunition spent.",
+  "Standard arrows, 20 per bundle. Damage and range come from the bow; no poison or bonus."
+ ],
+ "bolts": [
+  "Twenty compact thorn shafts designed to fit miniature crossbows.",
+  "Use them as ammunition for a compatible crossbow.",
+  "Standard bolts, 20 per bundle. Follow the weapon’s ammunition and loading rules; no bonus damage."
+ ],
+ "rope": [
+  "A tightly braided length of spider silk for ordinary adventuring tasks.",
+  "Tie gear, secure a line across roots, help a companion climb or lower a bundle.",
+  "Standard rope (50 feet in game units). Anchors, checks and safe loads depend on circumstances; no automatic climbing success."
+ ],
+ "lantern": [
+  "A polished shell lantern with a translucent petal window and an oil reservoir.",
+  "Light a dark root tunnel, inspect an alcove or illuminate a campsite.",
+  "Use the DM-approved lantern type, light radius and fuel rules. No darkvision or automatic discovery."
+ ],
+ "oil": [
+  "A sealed vial of ordinary combustible oil pressed and filtered for lantern use.",
+  "Refill a compatible lantern before entering a dark area.",
+  "One flask of fuel. Follow the approved lantern’s burn time; not a magical oil."
+ ],
+ "kit": [
+  "A folded leaf case with clean silk bandages, splints and basic wound-care supplies.",
+  "Use a charge to stabilize an unconscious creature at 0 HP during an emergency.",
+  "Standard 2024 kit: 10 uses; expend one with the Utilize action to stabilize without a Medicine check. Basic kit restores no HP."
+ ],
+ "potion": [
+  "A sealed seed-glass vial of restorative magic.",
+  "Drink it or administer it to a wounded companion nearby.",
+  "If using the standard 2024 Potion of Healing: recover 2d4 + 2 HP with a Bonus Action, self or another creature within 5 feet. Record consumption and healing manually."
+ ],
+ "pouch": [
+  "A little sewn seed-skin bag closed with woven silk.",
+  "Carry currency, small ingredients or tiny trinkets.",
+  "Mundane container. It does not increase carrying capacity or protect its contents from all hazards."
+ ],
+ "backpack": [
+  "A sturdy leaf pack with slender twig ribs and comfortable silk straps.",
+  "Organize adventuring gear and food on the hero’s back.",
+  "Ordinary backpack, not an extra-dimensional bag. Normal carrying and container limits apply."
+ ],
+ "bedroll": [
+  "A rolled mat of dried moss, soft leaf lining and braided ties.",
+  "Unroll it to sleep comfortably when camping away from the village.",
+  "Mundane bedding. No completed rest, healing or protection from dangerous weather by itself."
+ ],
+ "herbs": [
+  "A small leaf packet of dried petals and medicinal roots gathered by herbalists.",
+  "Bring it to an herbalist or use it in an approved crafting project.",
+  "Raw ingredient, not finished medicine. Recipe, proficiency, time and benefit need DM approval."
+ ],
+ "tools": [
+  "A compact collection of shaped miniature implements selected for a particular craft.",
+  "Choose a tool type such as woodworking, leatherworking or tinkering with the DM.",
+  "Level 3 goods; normal tool rules and proficiency apply. Buying tools does not grant proficiency or a numerical bonus."
+ ],
+ "repair": [
+  "A workshop service to mend cracked bark plates, loose straps or damaged fittings.",
+  "Explain the equipment needing work and agree on the repairs with the shopkeeper.",
+  "DM decides scope and completion. Not a portable item; no automatic AC or magic restoration."
+ ],
+ "maps": [
+  "A folded leaf parchment showing known paths, root crossings and landmarks.",
+  "Consult it while planning a route or describing where the party wants to travel.",
+  "Mundane reference. Accuracy, hidden routes and discoveries are DM decisions; does not reveal fog of war."
+ ],
+ "silk": [
+  "A neatly wound roll of supple, finely woven spider silk.",
+  "Use for clothing, straps, patches or an agreed crafting project.",
+  "Raw fabric only, not armor, rope or magical silk; crafting requires DM approval."
+ ],
+ "tent": [
+  "A compact woven canopy with silk ties and lightweight twig supports.",
+  "Pitch at a suitable campsite for shelter from ordinary wind or drizzle.",
+  "Mundane shelter; capacity, severe weather and setup use approved equipment rules."
+ ],
+ "harness": [
+  "An adjustable belt of reinforced silk straps made for climbing roots and branches.",
+  "Attach to suitable climbing equipment and a secure anchor before a difficult climb.",
+  "Level 3 goods. Follow the approved climbing rules; a harness alone is not a complete Climber’s Kit or automatic fall protection."
+ ],
+ "spyglass": [
+  "A fine polished lens mounted inside a slim hollow seed stem to magnify distant sights.",
+  "Scout a garden feature, inspect a faraway landmark or watch a path from safety.",
+  "Level 8 mundane equipment. Helps distant viewing; no automatic Perception success or discovery."
+ ],
+ "armor": [
+  "Flexible treated leaf leather reinforced with rows of small seed-shell studs.",
+  "Wear for lightweight protection that allows a nimble hero to move freely.",
+  "Level 3; standard studded leather, light armor, AC 12 + Dexterity modifier. No inherent Stealth disadvantage; armor training required."
+ ],
+ "chain": [
+  "Interlocking beetle-shell rings fitted over a padded leaf garment.",
+  "Equip as heavy armor when the hero needs more protection in combat.",
+  "Level 3; standard chain mail, AC 16, Strength 13 requirement (normal speed penalty if unmet), Stealth disadvantage; heavy armor training required."
+ ],
+ "plate": [
+  "Individually shaped shell plates joined with articulated bindings, crafted by a master artisan.",
+  "Wear the full suit for heavy protection during dangerous adventures.",
+  "Level 10; standard plate armor, AC 18, Strength 15 requirement (normal speed penalty if unmet), Stealth disadvantage; heavy armor training required. Not magical."
+ ],
+ "alchemy": [
+  "A sturdy case holding miniature vials, stirring implements and mixing equipment.",
+  "Prepare approved alchemical mixtures or use during relevant crafting and investigation.",
+  "Level 5; approved alchemist’s supplies. Proficiency and recipes are separate; nothing is brewed automatically."
+ ],
+ "rareherb": [
+  "A carefully wrapped assortment of unusual roots and dried botanical ingredients.",
+  "Reserve for a special herbal or alchemical recipe agreed with the DM.",
+  "Level 5 material. No guaranteed potion, spell, magic item or healing; recipe and crafting requirements apply."
+ ],
+ "mastertools": [
+  "A skilled artisan’s agreement to design and make customized ordinary gear.",
+  "Describe the desired work and agree on what can be made and when.",
+  "Level 8 service; no item or bonus is granted automatically. Resulting gear and properties require DM approval."
+ ],
+ "expedition": [
+  "A packed seedwood crate of assorted ordinary expedition supplies.",
+  "Arrange a longer journey’s resupply and agree on exact contents before departure.",
+  "Level 5 goods. DM decides contents and quantities; no automatic rations, healing or equipment added to separate inventory."
+ ],
+ "royalsilk": [
+  "A rare roll of exceptionally fine archival silk, valued for elaborate craftsmanship.",
+  "Reserve for an important textile, heirloom or custom crafting project.",
+  "Level 10 raw material. Rarity alone grants no armor, magical, spell or other mechanical advantage."
+ ],
+ "grandcommission": [
+  "A late-campaign agreement with a master craftsperson for an exceptional bespoke project.",
+  "Discuss the design, materials and completion milestones with the DM.",
+  "Level 12 service. No guaranteed magic item or bonus; finished items and mechanics need DM approval."
+ ],
+ "rareseed": [
+  "A curated collection of unusual garden seeds, stored for future planting.",
+  "Discuss planting or a possible village garden upgrade during downtime.",
+  "Level 12 material. No automatic garden upgrade, harvest or campaign event."
+ ]
+};
+function itemInfo(id,where,qty=''){
+ const g=goodBy(id),d=ITEM_DETAILS[id];if(!g||!d)return esc(g?.[0]||id);
+ const tipId='merchant-item-'+where+'-'+id;
+ return '<div class="merchant-item-info" data-item="'+esc(id)+'" onpointerenter="SHMerchants.itemInfoEvent(this,event,\'enter\')" onpointerleave="SHMerchants.itemInfoEvent(this,event,\'leave\')"><button type="button" class="merchant-item-name" aria-expanded="false" aria-controls="'+tipId+'" onfocus="SHMerchants.itemInfoEvent(this.parentElement,event,\'focus\')" onblur="SHMerchants.itemInfoEvent(this.parentElement,event,\'blur\')" onclick="SHMerchants.itemInfoEvent(this.parentElement,event,\'toggle\')" onkeydown="SHMerchants.itemInfoEvent(this.parentElement,event,\'key\')">'+esc(g[0])+esc(qty)+' <span aria-hidden="true" class="merchant-item-icon">ⓘ</span></button><div class="merchant-item-detail" id="'+tipId+'" hidden><p>'+esc(d[0])+'</p><p><strong>Use:</strong> '+esc(d[1])+'</p><p><strong>Rules &amp; limits:</strong> '+esc(d[2])+'</p></div></div>';
+}
+function itemInfoEvent(el,event,action){
+ const s=el.dataset;
+ if(action==='enter'){if(event.pointerType==='touch')return;s.hover='1';delete s.dismissed}
+ if(action==='leave'){if(event.pointerType==='touch')return;delete s.hover;if(!s.focus)delete s.dismissed}
+ if(action==='focus'){s.focus='1';delete s.dismissed}
+ if(action==='blur'){delete s.focus;if(!s.hover)delete s.dismissed}
+ if(action==='toggle'){if(s.pinned){delete s.pinned;s.dismissed='1'}else{s.pinned='1';delete s.dismissed}}
+ if(action==='key'){if(event.key!=='Escape')return;delete s.pinned;s.dismissed='1';event.preventDefault()}
+ const shown=!s.dismissed&&!!(s.hover||s.focus||s.pinned);
+ el.querySelector('.merchant-item-detail').hidden=!shown;
+ el.querySelector('.merchant-item-name').setAttribute('aria-expanded',String(shown));
+}
 const make=(id,name,keeper,species,icon,site,place,items,voice,rumor,npcId='')=>({id,name,keeper,species,icon,site,place,items,voice,rumor,npcId:npcId||'merchant-'+id});
 const SHOPS=[
  make('bakery','Honeycake Bakery','Bramble Crust','Beetlekin','🪲','home','market-row',{honeycake:24,tea:12,ration:12},'“A little honey makes even a cold day warmer!”','The festival bakers are preparing enough cakes for every traveler.','vesper-bramble'),
@@ -193,7 +389,7 @@ function walletHtml(db,state,pc){
  const items=p?.items||[],logs=state.log.filter(x=>x?.pc===pc.id).slice().reverse();
  return '<section class="card section merchant-wallet" aria-label="Hero purse"><h3>'+esc(pc.name)+' · Purse</h3>'+
  (!p?'<p class="muted">Not initialized. '+(suggested!==null?'Approved starting currency: '+esc(coins(suggested))+'. ':'Enter the approved amount manually. ')+'The original sheet is never changed.</p>'+amountHtml('merchant-start',suggested??0)+'<button class="btn" onclick="SHMerchants.initialize()">Confirm opening balance</button>'+(eligible>1?'<button class="btn secondary" onclick="SHMerchants.batchInitialize()">Initialize all '+eligible+' uninitialized approved purses</button>':''):
- '<div class="merchant-balance" aria-label="Current money">'+esc(coins(p.seeds))+'</div><div class="muted">1 AM = 10 Shells = 100 Seeds. This is the current spendable balance.</div><details><summary>Record loot, an expense or a manual correction</summary>'+amountHtml('merchant-adjust')+'<label>Reason (actual event)<input id="merchant-reason" maxlength="300" placeholder="e.g. reward approved by DM"></label><div class="actions"><button class="btn secondary" onclick="SHMerchants.adjustment(\'add\')">Add money</button><button class="btn secondary" onclick="SHMerchants.adjustment(\'spend\')">Spend money</button></div></details><h4>Merchant-tracked holdings</h4>'+(items.length?'<ul>'+items.map(i=>'<li>'+esc(goodBy(i.id)[0])+' × '+i.qty+'</li>').join('')+'</ul><details><summary>Record goods used, given away or lost</summary><label>Item<select id="merchant-remove-item">'+items.map(i=>option(i.id,goodBy(i.id)[0])).join('')+'</select></label><label>Quantity<input id="merchant-remove-qty" type="number" min="1" value="1"></label><label>Reason<input id="merchant-remove-reason" maxlength="300"></label><button class="btn secondary" onclick="SHMerchants.removeHolding()">Confirm removal</button></details>':'<p class="muted">No goods purchased yet.</p>')+'<p class="muted">Original character equipment stays in the approved inventory field. Only merchant-tracked items can be sold or traded here; equip, consume and handle outside equipment manually.</p><details><summary>Transaction history ('+state.log.filter(x=>x?.pc===pc.id).length+')</summary>'+(logs.length?'<ol class="merchant-history">'+logs.map(l=>'<li>'+esc(l.text)+' <b>'+esc((l.delta>=0?'+':'−')+price(Math.abs(l.delta)))+'</b><small>Balance: '+esc(coins(l.balance))+'</small></li>').join('')+'</ol>':'<p>No transactions.</p>')+'</details>')+'</section>';
+ '<div class="merchant-balance" aria-label="Current money">'+esc(coins(p.seeds))+'</div><div class="muted">1 AM = 10 Shells = 100 Seeds. This is the current spendable balance.</div><details><summary>Record loot, an expense or a manual correction</summary>'+amountHtml('merchant-adjust')+'<label>Reason (actual event)<input id="merchant-reason" maxlength="300" placeholder="e.g. reward approved by DM"></label><div class="actions"><button class="btn secondary" onclick="SHMerchants.adjustment(\'add\')">Add money</button><button class="btn secondary" onclick="SHMerchants.adjustment(\'spend\')">Spend money</button></div></details><h4>Merchant-tracked holdings</h4>'+(items.length?'<ul>'+items.map(i=>'<li>'+itemInfo(i.id,'wallet',' × '+i.qty)+'</li>').join('')+'</ul><details><summary>Record goods used, given away or lost</summary><label>Item<select id="merchant-remove-item">'+items.map(i=>option(i.id,goodBy(i.id)[0])).join('')+'</select></label><label>Quantity<input id="merchant-remove-qty" type="number" min="1" value="1"></label><label>Reason<input id="merchant-remove-reason" maxlength="300"></label><button class="btn secondary" onclick="SHMerchants.removeHolding()">Confirm removal</button></details>':'<p class="muted">No goods purchased yet.</p>')+'<p class="muted">Original character equipment stays in the approved inventory field. Only merchant-tracked items can be sold or traded here; equip, consume and handle outside equipment manually.</p><details><summary>Transaction history ('+state.log.filter(x=>x?.pc===pc.id).length+')</summary>'+(logs.length?'<ol class="merchant-history">'+logs.map(l=>'<li>'+esc(l.text)+' <b>'+esc((l.delta>=0?'+':'−')+price(Math.abs(l.delta)))+'</b><small>Balance: '+esc(coins(l.balance))+'</small></li>').join('')+'</ol>':'<p>No transactions.</p>')+'</details>')+'</section>';
 }
 function page(){
  const db=current();let state;try{state=campaignState(db)}catch(e){return '<h2>Evergarden Shops & Merchants</h2><div class="card"><p>'+esc(e.message)+'</p></div>'}
@@ -208,12 +404,12 @@ function page(){
  (heroes.length?'<div class="card section" aria-label="Party purses"><h3>Party purses</h3><div class="merchant-party-purses">'+heroes.map(h=>'<button class="btn secondary small" data-hero="'+esc(h.id)+'" onclick="SHMerchants.setHero(this.dataset.hero)">'+esc(h.name)+' · '+(purse(state,h.id)?esc(coins(purse(state,h.id).seeds)):'Not initialized')+'</button>').join('')+'</div></div>':'')+
  '<div class="merchant-layout"><div>'+
  '<section class="card merchant-profile"><div class="merchant-npc">'+portrait(s,npc)+'<div><small>'+esc(s.name)+'</small><h3>'+esc(npc?.name||s.keeper)+'</h3><p>'+esc(npc?.species||s.species)+' · '+esc(relationship.standing)+'</p></div></div><blockquote>'+esc(s.voice)+'</blockquote><p>'+esc(s.rumor)+'</p><button class="btn secondary small" onclick="SHMerchants.npcAction()">'+(npc?'View NPC record':'Add shopkeeper to NPC directory')+'</button><details><summary>Record relationship from play</summary><label>Standing<select id="merchant-standing">'+['Unknown','Friendly','Trusted','Neutral','Wary','Hostile'].map(v=>option(v,v,v===relationship.standing)).join('')+'</select></label><label>What actually happened<textarea id="merchant-relation-note" maxlength="500">'+esc(relationship.note)+'</textarea></label><button class="btn secondary" onclick="SHMerchants.relation()">Confirm relationship</button></details></section>'+
- '<section class="card section"><h3>Goods & services</h3><p class="muted">Campaign-local prices. Item descriptions do not apply equipment, spells, healing or rests automatically.</p><div class="merchant-stock-list">'+products.map(x=>'<article class="merchant-good"><div><strong>'+esc(x.g[0])+'</strong><small>'+esc(x.g[2])+'</small><small>'+x.st.qty+' in stock'+(x.g[3]>Number(pc?.level||1)?' · Available at level '+x.g[3]:'')+'</small></div><b>'+esc(price(x.st.price))+'</b></article>').join('')+'</div><details><summary>Manage stock & prices (DM)</summary><label>Item<select id="merchant-stock-item" onchange="SHMerchants.stockPick(this.value)">'+products.map(x=>option(x.id,x.g[0])).join('')+'</select></label><label>Stock quantity<input id="merchant-stock-qty" type="number" min="0" value="'+products[0].st.qty+'"></label><label>Unit price in Seeds (100 SD = 1 AM)<input id="merchant-stock-price" type="number" min="0" value="'+products[0].st.price+'"></label><button class="btn secondary" onclick="SHMerchants.editStock()">Confirm stock and price</button></details></section></div><div>'+
+ '<section class="card section"><h3>Goods & services</h3><p class="muted">Hover, focus or tap an item name for details. Campaign-local prices; equipment and effects remain manual.</p><div class="merchant-stock-list">'+products.map(x=>'<article class="merchant-good"><div>'+itemInfo(x.id,'stock')+'<small>'+esc(x.g[2])+'</small><small>'+x.st.qty+' in stock'+(x.g[3]>Number(pc?.level||1)?' · Available at level '+x.g[3]:'')+'</small></div><b>'+esc(price(x.st.price))+'</b></article>').join('')+'</div><details><summary>Manage stock & prices (DM)</summary><label>Item<select id="merchant-stock-item" onchange="SHMerchants.stockPick(this.value)">'+products.map(x=>option(x.id,x.g[0])).join('')+'</select></label><label>Stock quantity<input id="merchant-stock-qty" type="number" min="0" value="'+products[0].st.qty+'"></label><label>Unit price in Seeds (100 SD = 1 AM)<input id="merchant-stock-price" type="number" min="0" value="'+products[0].st.price+'"></label><button class="btn secondary" onclick="SHMerchants.editStock()">Confirm stock and price</button></details></section></div><div>'+
  walletHtml(db,state,pc)+
  (p?'<section class="card section merchant-checkout"><h3>Buy, sell or trade</h3><p class="muted">Choose a purchase, a sale, or both to exchange items and settle the difference. Default buyback is half the current unit price, rounded down to Seeds. All changes require DM confirmation.</p>'+lineHtml('Buy',available)+lineHtml('Sell',sellable)+'<button class="btn" onclick="SHMerchants.checkout()">Review & confirm transaction</button></section>':'')+'</div></div></div>';
 }
 function sheetPanel(pc){
- try{const state=campaignState(current()),p=purse(state,pc.id);return '<div class="card section merchant-sheet" aria-label="Evergarden character purse"><div class="headrow"><div><h3>Evergarden money & merchant goods</h3><p class="muted">'+(p?'Current balance (not starting gold)':'Purse not initialized. Original starting gold is preserved.')+'</p></div><button class="btn secondary" onclick="SHMerchants.openWallet(this.dataset.hero)" data-hero="'+esc(pc.id)+'">Open purse & shops</button></div>'+(p?'<strong class="merchant-balance">'+esc(coins(p.seeds))+'</strong>'+(p.items.length?'<ul>'+p.items.map(i=>'<li>'+esc(goodBy(i.id)[0])+' × '+i.qty+'</li>').join('')+'</ul>':'<p>No merchant-tracked goods.</p>'):'')+'</div>'}catch(e){return '<p class="muted">'+esc(e.message)+'</p>'}
+ try{const state=campaignState(current()),p=purse(state,pc.id);return '<div class="card section merchant-sheet" aria-label="Evergarden character purse"><div class="headrow"><div><h3>Evergarden money & merchant goods</h3><p class="muted">'+(p?'Current balance (not starting gold)':'Purse not initialized. Original starting gold is preserved.')+'</p></div><button class="btn secondary" onclick="SHMerchants.openWallet(this.dataset.hero)" data-hero="'+esc(pc.id)+'">Open purse & shops</button></div>'+(p?'<strong class="merchant-balance">'+esc(coins(p.seeds))+'</strong>'+(p.items.length?'<ul>'+p.items.map(i=>'<li>'+itemInfo(i.id,'sheet',' × '+i.qty)+'</li>').join('')+'</ul>':'<p>No merchant-tracked goods.</p>'):'')+'</div>'}catch(e){return '<p class="muted">'+esc(e.message)+'</p>'}
 }
 function mapShops(m){
  const site=['home-hive-orthographic-v1','evergarden-home-hive'].includes(m?.id)?'home':['mushroom-market-orthographic-v1','evergarden-mushroom-market'].includes(m?.id)?'market':'';
@@ -221,7 +417,7 @@ function mapShops(m){
 }
 function mapPanel(m,player){if(player)return '';const rows=mapShops(m);if(!rows.length)return '';return '<section class="card merchant-map" aria-label="DM map shops"><h3>Shops on this map</h3>'+rows.map(s=>'<button class="btn secondary small" onclick="SHMerchants.open(\''+s.id+'\')">'+esc(s.name)+'</button>').join('')+'</section>'}
 function landmarkLink(m,selected){return selected?mapShops(m).filter(s=>s.place===selected.id||(s.id==='workshop'&&selected.id==='maker-workshop')||(s.id==='bakery'&&selected.id==='bakery')||(s.id==='apothecary'&&selected.id==='apothecary')).map(s=>'<button class="btn secondary small" onclick="SHMerchants.open(\''+s.id+'\')">Visit '+esc(s.name)+'</button>').join(''):''}
-root.SHMerchants={mount,page,open,openWallet,setHero,setShop,initialize,batchInitialize,adjustment,removeHolding,checkout,editStock,stockPick,relation,npcAction,npcPortrait,sheetPanel,mapPanel,landmarkLink,
+root.SHMerchants={mount,page,open,openWallet,setHero,setShop,initialize,batchInitialize,adjustment,removeHolding,checkout,editStock,stockPick,relation,npcAction,npcPortrait,sheetPanel,mapPanel,landmarkLink,itemInfoEvent,
  // Pure operations exposed for isolated tests; only commit() writes campaign data.
- model:{KEY,GOODS,SHOPS,campaignState,startingSeeds,coins,price,initWallet,adjustWallet,quote,transact,stock,purse}};
+ model:{KEY,GOODS,ITEM_DETAILS,SHOPS,campaignState,startingSeeds,coins,price,initWallet,adjustWallet,quote,transact,stock,purse}};
 })(typeof window!=='undefined'?window:globalThis);
