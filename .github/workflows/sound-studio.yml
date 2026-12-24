@@ -1,0 +1,31 @@
+name: Evergarden Sound Studio browser tests
+
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'assets/sound-studio.js'
+      - 'tests/sound-studio.smoke.cjs'
+      - '.github/workflows/sound-studio.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sound-studio:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Chromium
+        run: |
+          npm install --no-save playwright@1.58.2
+          npx playwright install --with-deps chromium
+      - name: Serve isolated candidate
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/hive-http.log 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
+      - name: Test native audio and data isolation
+        run: node tests/sound-studio.smoke.cjs

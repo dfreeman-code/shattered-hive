@@ -1,0 +1,251 @@
+/* Evergarden Sound Studio: DM browser only. No campaign storage, network or Spotify API. */
+(() => {
+  'use strict';
+  const categories = ['music', 'ambience', 'effects'];
+  const labels = {music:'Music', ambience:'Ambience', effects:'Effects'};
+  const maxClips = 16, maxFile = 30 * 1024 * 1024, maxDecoded = 128 * 1024 * 1024;
+  const tracks = new Map(), active = new Set(), gains = {};
+  let context, serial = 0, stopGeneration = 0, busy = false, panel, status, list, count;
+  const volumes = {music:0.40, ambience:0.50, effects:0.70};
+  const el = (tag, text, attributes = {}) => {
+    const node = document.createElement(tag);
+    if (text != null) node.textContent = text;
+    for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+    return node;
+  };
+  const say = text => { status.textContent = text; };
+  function audioContext() {
+    if (!context) {
+      const Constructor = window.AudioContext || window.webkitAudioContext;
+      if (!Constructor) throw new Error('This browser does not support native audio.');
+      context = new Constructor();
+      for (const cat of categories) {
+        const gain = context.createGain();
+        gain.gain.value = volumes[cat];
+        gain.connect(context.destination);
+        gains[cat] = gain;
+      }
+    }
+    return context;
+  }
+  const bytes = buffer => buffer.length * buffer.numberOfChannels * 4;
+  const activeFor = id => [...active].filter(voice => voice.id === id);
+  function refreshCounts() {
+    count.textContent = active.size + (active.size === 1 ? ' active sound' : ' active sounds');
+    for (const row of list.children) {
+      const n = activeFor(Number(row.dataset.clip)).length;
+      row.querySelector('[data-voices]').textContent = n ? n + ' playing' : 'Ready';
+      row.querySelector('[data-stop]').disabled = !n;
+    }
+  }
+  function dispose(voice, stop) {
+    if (!active.delete(voice)) return;
+    voice.source.onended = null;
+    if (stop) { try { voice.source.stop(); } catch {} }
+    try { voice.source.disconnect(); } catch {}
+  }
+  function stopClip(id) {
+    for (const voice of activeFor(id)) dispose(voice, true);
+    refreshCounts();
+  }
+  function stopAll() {
+    stopGeneration++;
+    for (const voice of [...active]) dispose(voice, true);
+    refreshCounts();
+    say('Native sounds stopped. Spotify is controlled separately.');
+  }
+  async function play(track) {
+    const generation = stopGeneration;
+    try {
+      const audio = audioContext();
+      // Called directly by the Play button; browsers may require a user gesture.
+      if (audio.state !== 'running') await audio.resume();
+      if (generation !== stopGeneration || !tracks.has(track.id)) return;
+      if (audio.state !== 'running') throw new Error('Audio is paused by the browser. Tap Play again.');
+      if (track.loop && activeFor(track.id).length) return;
+      if (active.size >= 32) throw new Error('Too many simultaneous sounds. Stop a sound first.');
+      const source = audio.createBufferSource();
+      source.buffer = track.buffer;
+      source.loop = track.loop;
+      source.connect(gains[track.category]);
+      const voice = {id:track.id, source};
+      source.onended = () => { dispose(voice, false); refreshCounts(); };
+      active.add(voice);
+      try { source.start(); } catch (error) { dispose(voice, false); throw error; }
+      refreshCounts();
+      say('Playing ' + track.name + '.');
+    } catch (error) {
+      if (generation === stopGeneration) say('Playback unavailable: ' + (error.message || 'try another audio file.'));
+    }
+  }
+  function renderClips() {
+    const fragment = document.createDocumentFragment();
+    for (const track of tracks.values()) {
+      const row = el('li', null, {'data-clip':track.id});
+      const info = el('div');
+      info.append(el('strong', track.name), el('small', labels[track.category] + ' · ' + track.buffer.duration.toFixed(1) + ' s · ' + track.permission), el('small', '', {'data-voices':''}));
+      const actions = el('div', null, {class:'sh-sound-actions'});
+      const loopLabel = el('label', ' Loop');
+      const loop = el('input', null, {type:'checkbox', 'aria-label':'Loop ' + track.name});
+      loop.checked = track.loop;
+      loop.addEventListener('change', () => {
+        track.loop = loop.checked;
+        // Loop mode applies immediately to active sources, as well as future plays.
+        for (const voice of activeFor(track.id)) voice.source.loop = track.loop;
+      });
+      loopLabel.prepend(loop);
+      const playButton = el('button', 'Play', {type:'button',class:'btn small','aria-label':'Play ' + track.name});
+      playButton.addEventListener('click', () => play(track));
+      const stopButton = el('button', 'Stop', {type:'button',class:'btn small secondary','data-stop':'','aria-label':'Stop ' + track.name});
+      stopButton.addEventListener('click', () => stopClip(track.id));
+      const remove = el('button', 'Remove', {type:'button',class:'btn small secondary','aria-label':'Remove ' + track.name});
+      remove.addEventListener('click', () => { stopClip(track.id); tracks.delete(track.id); renderClips(); say('Removed ' + track.name + '.'); });
+      actions.append(loopLabel, playButton, stopButton, remove);
+      row.append(info, actions); fragment.append(row);
+    }
+    list.replaceChildren(fragment);
+    panel.querySelector('#sh-sound-empty').hidden = tracks.size > 0;
+    refreshCounts();
+  }
+  async function addFiles(form) {
+    if (busy) return;
+    const files = [...form.elements.audioFiles.files];
+    const category = form.elements.category.value;
+    const permission = form.elements.permission.value.trim();
+    if (!files.length || !categories.includes(category) || !permission || !form.elements.authorized.checked) {
+      say('Select audio files, record their source/license and confirm permission first.'); return;
+    }
+    busy = true;
+    const button = form.querySelector('button[type=submit]');
+    button.disabled = true;
+    let added = 0;
+    const failures = [];
+    try {
+      const audio = audioContext();
+      for (const file of files) {
+        if (tracks.size >= maxClips || file.size > maxFile || !file.size) {
+          failures.push(file.name + ': clip limit, empty file or file over 30 MB'); continue;
+        }
+        try {
+          const buffer = await audio.decodeAudioData(await file.arrayBuffer());
+          if (!Number.isFinite(buffer.duration) || buffer.duration <= 0 ||
+              [...tracks.values()].reduce((total, t) => total + bytes(t.buffer), 0) + bytes(buffer) > maxDecoded) {
+            throw new Error('decoded audio exceeds the session memory limit');
+          }
+          const id = ++serial;
+          tracks.set(id, {id, name:file.name, category, permission, buffer, loop:category !== 'effects'});
+          added++;
+        } catch (error) { failures.push(file.name + ': ' + (error.message || 'unsupported audio')); }
+      }
+      form.elements.audioFiles.value = '';
+      form.elements.authorized.checked = false;
+      renderClips();
+      say(added + ' sound(s) ready.' + (failures.length ? ' Not added: ' + failures.join('; ') : ' Press Play to start.'));
+    } catch (error) { say('Cannot load audio: ' + (error.message || 'unsupported browser')); }
+    finally { busy = false; button.disabled = false; }
+  }
+  function safeSpotifyLink(cue) {
+    const raw = typeof cue.url === 'string' ? cue.url.trim() : '';
+    if (raw) {
+      try {
+        const url = new URL(raw);
+        if (url.protocol === 'https:' && url.hostname === 'open.spotify.com' && !url.port &&
+            !url.username && !url.password && /^\/(?:intl-[a-z-]+\/)?(?:playlist|track|album)\/[A-Za-z0-9]+\/?$/.test(url.pathname)) {
+          return url.href;
+        }
+      } catch {}
+    }
+    const query = [cue.track, cue.artist].filter(v => typeof v === 'string' && v.trim()).join(' ');
+    return query ? 'https://open.spotify.com/search/' + encodeURIComponent(query) : null;
+  }
+  function renderSpotify(getCues) {
+    const links = panel.querySelector('#sh-sound-spotify-links');
+    const fragment = document.createDocumentFragment();
+    const cues = getCues();
+    for (const cue of Array.isArray(cues) ? cues : []) {
+      if (!cue || typeof cue !== 'object') continue;
+      const url = safeSpotifyLink(cue);
+      if (!url) continue;
+      fragment.append(el('a', cue.name || cue.track || 'Spotify cue', {href:url,target:'_blank',rel:'noopener noreferrer',class:'btn small secondary'}));
+    }
+    links.replaceChildren(fragment);
+    panel.querySelector('#sh-sound-no-cues').hidden = links.childElementCount > 0;
+  }
+  function mount({getCues}) {
+    if (panel) return;
+    const header = document.querySelector('body > header .actions');
+    if (!header) return;
+    const stylesheet = el('style');
+    stylesheet.textContent = `
+      #sh-sound-studio{box-sizing:border-box;width:min(740px,calc(100% - 20px));max-width:calc(100% - 20px);max-height:90vh;overflow:auto;border:1px solid var(--line);border-radius:14px;padding:16px;background:var(--panel);color:var(--ink)}
+      #sh-sound-studio::backdrop{background:#142c23a8}
+      #sh-sound-studio h2,#sh-sound-studio h3{margin:0 0 8px}
+      #sh-sound-studio p{margin:6px 0 12px}
+      #sh-sound-studio section{border-top:1px solid var(--line);padding:12px 0}
+      #sh-sound-studio .sh-sound-actions,#sh-sound-spotify-links{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+      #sh-sound-studio .sh-sound-mixer{display:grid;grid-template-columns:repeat(auto-fit,minmax(126px,1fr));gap:12px}
+      #sh-sound-studio .sh-sound-mixer label{display:grid;gap:4px}
+      #sh-sound-studio .sh-sound-mixer input{width:100%;padding:0;min-width:0}
+      #sh-sound-studio form{display:grid;gap:10px}
+      #sh-sound-studio form label{display:grid;gap:4px}
+      #sh-sound-studio form .sh-check{display:flex;align-items:flex-start;gap:7px}
+      #sh-sound-studio input[type=checkbox]{width:auto;min-width:0}
+      #sh-sound-studio form input:not([type=checkbox]),#sh-sound-studio select{max-width:100%;width:100%;min-width:0}
+      #sh-sound-studio ul{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+      #sh-sound-studio li{padding:10px;border:1px solid var(--line);border-radius:9px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;overflow-wrap:anywhere}
+      #sh-sound-studio li>div:first-child{flex:1 1 200px;min-width:0}
+      #sh-sound-studio small{display:block;color:var(--muted)}
+      #sh-sound-studio button:disabled{opacity:.55;cursor:not-allowed}
+      #sh-sound-status{overflow-wrap:anywhere}
+      @media(max-width:480px){#sh-sound-studio .btn{min-height:42px}#sh-sound-studio .sh-sound-mixer{grid-template-columns:1fr}}
+      @media print{#sh-sound-studio{display:none!important}}
+    `;
+    document.head.append(stylesheet);
+    panel = el('dialog', null, {id:'sh-sound-studio','aria-labelledby':'sh-sound-title'});
+    panel.innerHTML = `
+      <div class="headrow"><h2 id="sh-sound-title">♫ Evergarden Sound Studio</h2><button class="btn small secondary" type="button" id="sh-sound-close">Close</button></div>
+      <p class="muted">DM-only · Native sounds play on this device. Closing this panel keeps them playing.</p>
+      <div class="sh-sound-actions"><button class="btn danger" type="button" id="sh-sound-stop-all">Stop all native sounds</button><strong id="sh-sound-count">0 active sounds</strong></div>
+      <p id="sh-sound-status" role="status" aria-live="polite">Ready. Add your own authorized audio files below.</p>
+      <section><h3>Native mixer</h3><div class="sh-sound-mixer"></div></section>
+      <section><h3>Soundboard</h3><p class="muted" id="sh-sound-empty">No sounds loaded yet.</p><ul id="sh-sound-clips"></ul>
+      <details open><summary>Add audio files</summary>
+      <p class="muted">Use only audio you own or have permission to play. Files stay in browser memory; reload clears them. Up to 16 clips, 30 MB per file, 128 MB decoded total.</p>
+      <form id="sh-sound-import">
+        <label>Audio files<input type="file" name="audioFiles" accept="audio/*,.wav,.mp3,.ogg,.m4a,.flac,.aac" multiple required></label>
+        <label>Channel<select name="category"><option value="effects">Effects</option><option value="ambience">Ambience</option><option value="music">Music</option></select></label>
+        <label>Source / creator / license<input name="permission" maxlength="240" placeholder="e.g. My own recording; CC0 source name" required></label>
+        <label class="sh-check"><input name="authorized" type="checkbox" required>I own these files or have permission to play them.</label>
+        <button type="submit" class="btn">Add to soundboard</button>
+      </form></details></section>
+      <section><h3>Spotify shortcuts</h3><p class="muted">Manual external links from your existing Music &amp; Ambience cues. Spotify playback and volume remain in Spotify. No streaming, account connection, automation or mixing with Spotify by this tool.</p>
+      <p id="sh-sound-no-cues" class="muted">No valid Spotify cues yet. Add a playlist URL in Music &amp; Ambience.</p><div id="sh-sound-spotify-links"></div></section>
+    `;
+    document.body.append(panel);
+    status = panel.querySelector('#sh-sound-status');
+    list = panel.querySelector('#sh-sound-clips');
+    count = panel.querySelector('#sh-sound-count');
+    for (const category of categories) {
+      const label = el('label', labels[category]);
+      const output = el('output', Math.round(volumes[category] * 100) + '%');
+      const slider = el('input', null, {type:'range',min:'0',max:'100',value:String(Math.round(volumes[category] * 100)),'aria-label':labels[category] + ' volume'});
+      slider.addEventListener('input', () => {
+        volumes[category] = Number(slider.value) / 100;
+        if (gains[category]) gains[category].gain.value = volumes[category];
+        output.textContent = slider.value + '%';
+      });
+      label.append(slider, output);
+      panel.querySelector('.sh-sound-mixer').append(label);
+    }
+    panel.querySelector('#sh-sound-close').addEventListener('click', () => panel.close());
+    panel.querySelector('#sh-sound-stop-all').addEventListener('click', stopAll);
+    panel.querySelector('#sh-sound-import').addEventListener('submit', event => { event.preventDefault(); addFiles(event.currentTarget); });
+    const launch = el('button', '♫ Sound Studio', {id:'sh-sound-launch',type:'button',class:'btn secondary small','aria-haspopup':'dialog','aria-controls':panel.id});
+    launch.addEventListener('click', () => { renderSpotify(getCues); if (!panel.open) panel.showModal(); });
+    header.append(launch);
+    // Do not restart audio on reload, navigation or browser history restoration.
+    window.addEventListener('pagehide', () => { stopAll(); });
+    renderClips();
+  }
+  window.SHSoundStudio = {mount};
+})();
