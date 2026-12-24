@@ -68,7 +68,7 @@ async function ready(){for(let i=0;i<60;i++){try{await new Promise((ok,no)=>http
   const raw=first.split('=')[1],call=await d.evaluate(()=>qaShare.calls.find(x=>x.op==='create'));
   assert.equal(call.id,'qa-hero');assert.equal(call.hash,crypto.createHash('sha256').update(raw).digest('hex'));
   assert(!JSON.stringify(call).includes(raw));
-  assert.equal(await d.evaluate(()=>Object.values(localStorage).some(v=>v.includes(raw))),false);
+  assert.equal(await d.evaluate(raw=>Object.values(localStorage).some(v=>v.includes(raw)),raw),false);
   await d.getByRole('button',{name:'Close',exact:true}).click();
   assert.equal(await input.count(),0);
   await d.getByRole('button',{name:'Manage player link'}).click();
