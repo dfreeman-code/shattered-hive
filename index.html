@@ -4743,15 +4743,15 @@ function mapTacticalReadout(){
 }
 function mapTacticalPanelHtml(){
  if(!mapTacticalOpen||!mapTacticalDm())return '';
- const m=currentMap(),t=mapTacticalSelected(),ps=mapTacticalParticipants(m),chosen=ps.find(x=>x.id===mapTacticalCombatant);
+ const m=currentMap(),t=mapTacticalSelected(),ps=mapTacticalParticipants(m),chosen=ps.find(x=>x.id===mapTacticalCombatant),linked=t?(db.combat?.participants||[]).findIndex(p=>mapTacticalParticipantToken(p,t,m)):-1;
  const btn=(mode,label)=>'<button type="button" class="btn small secondary" aria-pressed="'+(mapTacticalMode===mode)+'" onclick="mapTacticalSetMode(&quot;'+mode+'&quot;)">'+label+'</button>';
  return '<section class="map-tactical-panel card" aria-label="Tactical combat tools"><div class="map-tactical-heading"><h3>Tactical tools</h3><button class="btn small secondary" aria-label="Close tactical tools" onclick="mapTacticalToggle()">✕</button></div>'+
- '<p class="map-tactical-selected">'+(t?'Selected: <b>'+esc(tokenLabel(t))+'</b>':'No token selected')+'</p>'+
+ '<p class="map-tactical-selected">'+(t?'Selected: <b>'+esc(tokenLabel(t))+'</b>'+(linked>=0?' · Combatant #'+(linked+1):''):'No token selected')+'</p>'+
  '<div class="map-tactical-actions">'+btn('measure','Measure')+btn('range','Attack range')+btn('area','Spell burst')+btn('','Clear / Move')+'</div>'+
  '<label>Preview distance / radius <select aria-label="Tactical distance" onchange="mapTacticalSetFeet(this.value)">'+Array.from({length:24},(_,i)=>(i+1)*5).map(n=>'<option value="'+n+'"'+(n===mapTacticalFeet?' selected':'')+'>'+n+' ft</option>').join('')+'</select></label>'+
  '<p class="map-tactical-readout" role="status">'+esc(mapTacticalReadout())+'</p>'+
  (t&&t.kind!=='pc'?'<label>Creature footprint <select aria-label="Creature footprint" onchange="mapTacticalSetFootprint(this.value)">'+[1,2,3,4].map(n=>'<option value="'+n+'"'+(mapFootprint(t,m)===n?' selected':'')+'>'+n+' × '+n+' cells</option>').join('')+'</select></label>':'')+
- '<label>Unplaced encounter combatant <select aria-label="Unplaced combatant" onchange="mapTacticalSetCombatant(this.value)"><option value="">Choose combatant…</option>'+ps.map(p=>'<option value="'+esc(p.id)+'"'+(p.id===mapTacticalCombatant?' selected':'')+'>'+esc(p.name||'Combatant')+'</option>').join('')+'</select></label>'+
+ '<label>Unplaced encounter combatant <select aria-label="Unplaced combatant" onchange="mapTacticalSetCombatant(this.value)"><option value="">Choose combatant…</option>'+ps.map(p=>'<option value="'+esc(p.id)+'"'+(p.id===mapTacticalCombatant?' selected':'')+'>#'+((db.combat?.participants||[]).indexOf(p)+1)+' · '+esc(p.name||'Combatant')+'</option>').join('')+'</select></label>'+
  '<div class="map-tactical-actions"><button class="btn small secondary" onclick="mapTacticalSetMode(&quot;place&quot;)" aria-pressed="'+(mapTacticalMode==='place')+'" '+(!chosen?'disabled':'')+'>Place on map</button>'+
  '<button class="btn small secondary" onclick="mapTacticalLink()" '+(!chosen||chosen.pcId||!t||t.kind==='pc'||(db.combat?.participants||[]).some(q=>q.id===t.combatantId)?'disabled':'')+'>Link selected token</button></div>'+
  '<button class="btn small secondary" onclick="mapTacticalUndo()" '+(!mapTacticalUndoValid()?'disabled':'')+'>Undo last move</button><small>Undo is available only while that map and movement history are unchanged.</small></section>';
