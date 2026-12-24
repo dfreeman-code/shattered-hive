@@ -331,7 +331,8 @@
  }
  function dm(){return page==='maps'&&mapState().viewMode==='dm'}
  function current(){
-  if(!editor||!dm()||currentMap()!==editor.map||JSON.stringify(editor.map)!==editor.baseline||
+  const targetOK=editor&&(editor.runnerContextKey?JSON.stringify(runnerContext())===editor.runnerContextKey&&runnerMap(editor.runnerMapId)===editor.map:dm()&&currentMap()===editor.map);
+  if(!targetOK||JSON.stringify(editor.map)!==editor.baseline||
      !scopes(editor.map).some(s=>s.id===editor.scope))throw Error('Map, scene assignment or saved data changed. Close and reopen staging before continuing.');
   return editor.map;
  }
@@ -351,12 +352,14 @@
  function close(force=false){
   if(!editor)return;
   if(!force&&dirty()&&!confirm('Discard unsaved staging edits? Live tokens are unchanged.'))return;
-  const d=editor.dialog;editor=null;d.close();d.remove();
+  const d=editor.dialog,returnMap=editor.runnerMapId;editor=null;d.close();d.remove();
+  if(returnMap&&!force)runnerOpen(returnMap);
  }
  function setScope(scope){
   if(!editor)return;
   try{const m=current();if(!scopes(m).some(s=>s.id===scope))throw Error('Unknown scene');
    if(dirty()&&!confirm('Discard unsaved staging edits before switching scene?')){draw();return}
+   if(editor.runnerContextKey&&scope!==editor.scope)throw Error('Return to the unified review to change layers.');
    const draft=initialDraft(m,scope);editor.scope=scope;editor.draft=draft;editor.original=JSON.stringify(draft);editor.message='';draw();
   }catch(e){message(e.message)}
  }
@@ -454,9 +457,10 @@
  function rebase(){
   try{const m=editable();if(!confirm('Revalidate these draft coordinates against the current map geometry? Review every position before saving.'))return;editor.draft.geometry=signature(m);draw()}catch(e){message(e.message)}
  }
- function persist(m,next,applyRows){
+ function commitLayouts(m,nexts,applyRows){
   const before={layout:m[KEY],hasLayout:Object.hasOwn(m,KEY),tokens:m.tokens,markers:m.dmMarkers,hasMarkers:Object.hasOwn(m,'dmMarkers')};
-  const all=layouts(m).filter(t=>t.scope!==next.scope);m[KEY]=[...all,copy(next)];
+  const replacing=new Set(nexts.map(t=>t.scope));
+  const all=layouts(m).filter(t=>!replacing.has(t.scope));m[KEY]=[...all,...nexts.map(copy)];
   if(applyRows){
    const tokenAdds=[],markerAdds=[];
    for(const {entry:e,name} of applyRows){
@@ -482,6 +486,9 @@
    throw Error('Browser save failed. No staging changes were committed; retry after resolving storage.');
   }
   // Nothing in history, fog, combat, sheets, story, or selection is changed.
+ }
+ function persist(m,next,applyRows){
+  commitLayouts(m,[next],applyRows);
   editor.draft=copy(next);editor.original=JSON.stringify(next);render();editor.baseline=JSON.stringify(m);
  }
  function saveLayout(){
@@ -532,7 +539,8 @@
   const existing=m.tokens.map(t=>'<span class="staging-existing" title="'+esc(tokenLabel(t))+' — existing" style="'+position(t.x,t.y,mapFootprint(t,m))+'"></span>').join('');
   const dots=rows.map((r,i)=>r.status==='existing'||!Number.isInteger(r.entry.x)||!Number.isInteger(r.entry.y)||r.entry.x<0||r.entry.y<0||r.entry.x>=mapCols(m)||r.entry.y>=mapRows(m)?'':'<span class="staging-dot '+r.status+'" title="'+esc(r.name)+'" style="'+position(r.entry.x,r.entry.y)+'">'+(i+1)+'</span>').join('');
   editor.dialog.innerHTML='<div class="staging-header"><div><h2 id="staging-title">Scene staging</h2><p>'+esc(m.name)+' · '+mapCols(m)+' × '+mapRows(m)+' grid · DM only</p></div><button type="button" class="btn secondary" onclick="SHStaging.close()">Close</button></div>'+
-   '<label>Staging scene<select id="staging-scope" onchange="SHStaging.setScope(this.value)">'+scopes(m).map(s=>'<option value="'+esc(s.id)+'" '+(s.id===editor.scope?'selected':'')+'>'+esc(s.name)+'</option>').join('')+'</select></label><button type="button" class="btn secondary small" onclick="SHStaging.switchLayer()">'+(npcMode||encounterMode?'Switch to player / manual staging':'Switch to NPC &amp; merchant staging')+'</button>'+(!encounterMode?'<button type="button" class="btn secondary small" onclick="SHStaging.switchEncounter()">Switch to encounter &amp; secret staging</button>':'')+
+   (editor.runnerContextKey?'<p class="staging-note">Editing '+esc(scopes(m).find(s=>s.id===editor.scope)?.name||editor.scope)+' · Close to return to the unified scene review.</p>':
+   '<label>Staging scene<select id="staging-scope" onchange="SHStaging.setScope(this.value)">'+scopes(m).map(s=>'<option value="'+esc(s.id)+'" '+(s.id===editor.scope?'selected':'')+'>'+esc(s.name)+'</option>').join('')+'</select></label><button type="button" class="btn secondary small" onclick="SHStaging.switchLayer()">'+(npcMode||encounterMode?'Switch to player / manual staging':'Switch to NPC &amp; merchant staging')+'</button>'+(!encounterMode?'<button type="button" class="btn secondary small" onclick="SHStaging.switchEncounter()">Switch to encounter &amp; secret staging</button>':''))+
    '<p class="staging-note">Preview and save starting positions without moving live tokens. Placement adds missing entries once; it never resets the map, reveals fog, starts combat or assigns a story map.</p>'+
    (suggested?'<div class="staging-note"><b>Suggested player starting positions</b><p>'+esc(suggested.note)+'</p>'+(suggested.error?'<p>'+esc(suggested.error)+'</p>':canSuggest?'<button type="button" class="btn secondary" onclick="SHStaging.loadSuggested()">Load suggested player positions</button>':'<p>Existing or edited layout protected; suggestions will not replace it.</p>')+'</div>':'')+
    (npcMode?'<div class="staging-note"><b>Independent NPC and merchant staging</b><p>'+esc(npcSuggested?.note||'No named NPC has a reviewed starting position on this map and scene. Existing directory NPCs may be staged manually without assigning an identity to unnamed story characters.')+'</p>'+(npcSuggested?.missing?.length?'<p>Unavailable (not added automatically):</p><ul>'+npcSuggested.missing.map(n=>'<li>'+esc(n)+'</li>').join('')+'</ul>':'')+(npcSuggested?.error?'<p>'+esc(npcSuggested.error)+'</p>':canNpcSuggest?'<button type="button" class="btn secondary" onclick="SHStaging.loadNpcSuggested()">Load suggested NPC positions</button>':npcSuggested?'<p>Existing or edited NPC layout protected; suggestions will not replace it.</p>':'')+'<p>Suggested NPCs start DM-only. Check Visible on individual entries to show them when fog permits. Existing tokens and player layouts are not changed.</p></div>':'')+
@@ -547,6 +555,226 @@
    '<p id="staging-message" role="status">'+esc(editor.message||(locked?'Already placed — this layout is locked.':db.combat?.active?'Active combat: placement disabled.':''))+'</p><div class="staging-actions"><button type="button" class="btn secondary" onclick="SHStaging.saveLayout()"'+(locked||!dirty()||(!rows.length&&!saved(m,editor.scope))||geometryChanged?' disabled':'')+'>Save layout</button><button type="button" class="btn" onclick="SHStaging.apply()"'+(locked||dirty()||!saved(m,editor.scope)||!rows.length||blocked||geometryChanged||db.combat?.active?' disabled':'')+'>Confirm placement</button></div>';
   editor.dialog.querySelector('#staging-grid').addEventListener('click',selectCell);
  }
+ // Phase 5E: Runner-native, transient review of the existing independent
+ // layouts. The target is never made active or shared by this workflow.
+ let runner=null;
+ const layerDefs=[
+  {key:'players',title:'Players & manual entries',prefix:''},
+  {key:'npcs',title:'Scene NPCs',prefix:'npc:'},
+  {key:'encounters',title:'Encounters, clues & hazards',prefix:'encounter:'},
+  {key:'merchants',title:'Optional map-default merchants',prefix:'npc:',mapDefault:true},
+  {key:'mapEncounter',title:'Optional map-default encounter aids',prefix:'encounter:',mapDefault:true},
+  {key:'mapManual',title:'Optional saved map-default entries',prefix:'',mapDefault:true}
+ ];
+ function runnerContext(){
+  if(page!=='runner')return null;
+  if(christmasIntroSelection!==null){
+   const item=christmasIntroDescriptors().find(i=>i.id===christmasIntroSelection);if(!item)return null;
+   const hero=HEROES.findIndex((_,i)=>canonicalIdentity(item.pc,i));
+   return {scope:'intro:'+item.id,title:item.title,optional:true,assigned:'',suggested:item.id==='gathering'?ART.home[0]:hero>=0?ART[SOLOS[hero][0]][0]:''};
+  }
+  const i=adventurePreviewIndex;if(!ADVENTURE_ONE_SCENES[i])return null;
+  const assigned=adventureRunnerMapId(i),manual=adventureRunnerHasMapOverride(i);
+  return {scope:adventureSceneId(i),title:ADVENTURE_ONE_SCENES[i],assigned,manual,optional:i===0&&!manual&&!assigned,suggested:i===0&&!manual&&!assigned?ART.home[0]:''};
+ }
+ const runnerMaps=()=>Array.isArray(db.maps?.scenes)?db.maps.scenes:[];
+ function runnerMap(id){const matches=runnerMaps().filter(m=>m.id===id);return matches.length===1?matches[0]:null}
+ function runnerOptions(ctx){
+  if(ctx.assigned)return [ctx.assigned];
+  if(!ctx.optional)return [];
+  return ctx.scope.startsWith('intro:')?runnerMaps().map(m=>m.id):[ART.home[0]].filter(id=>runnerMap(id));
+ }
+ function runnerControl(label='Review scene staging'){
+  const ctx=runnerContext();if(!ctx)return '';
+  const m=runnerMap(ctx.assigned);
+  const status=ctx.assigned?m?m.name:'Assigned map unavailable':ctx.optional?'Narrative scene · map optional':'No map assigned';
+  return '<div class="runner-staging-control"><button type="button" class="btn secondary" onclick="SHStaging.runnerOpen()">'+esc(label)+'</button><small class="muted">'+esc(status)+'</small></div>';
+ }
+ function runnerLayer(m,ctx,def,includeEnemies){
+  const scope=def.prefix+(def.mapDefault?'map':ctx.scope),r=records();
+  const recipe=def.key==='players'||def.key==='mapManual'?canonicalRecipe(m,scope,r.pcs):
+   def.key==='encounters'||def.key==='mapEncounter'?encounterRecipe(m,scope,r.pcs):npcRecipe(m,scope,r.npcs);
+  const matches=layouts(m).filter(l=>l?.scope===scope),old=matches[0];
+  if(def.mapDefault&&!recipe&&!old)return null;
+  const layer={key:def.key,title:def.title,scope,saved:!!old,locked:old?.applied===true,entries:[],note:recipe?.note||'',missing:old?[]:recipe?.missing||[],condition:'',error:'',rows:[],image:'',enemyCount:0,enemyUnavailable:false,optional:!!def.mapDefault};
+  if(matches.length>1){layer.error='Multiple saved layouts for this scope. Existing preparation is protected.';return layer}
+  if(old){
+   if(!entriesValid(old.entries)){layer.error='Saved layout is not recognized. No changes made.';return layer}
+   layer.entries=copy(old.entries);
+   if(layer.locked){layer.rows=plan(m,layer.entries,r.pcs,r.npcs);return layer;}
+   if(old.geometry!==signature(m))layer.error='Saved geometry changed. Review in the layer editor.';
+   if((isNpcScope(scope)&&layer.entries.some(e=>e.kind!=='npc'))||(isEncounterScope(scope)&&layer.entries.some(e=>!['monster','marker'].includes(e.kind))))layer.error='Saved layout contains entries outside its layer.';
+   if(isNpcScope(scope)&&layer.entries.some(e=>Object.hasOwn(e,'canonicalNpc')))layer.condition=NPC_SCENES[ctx.scope]?.[3]||'';
+  }else if(recipe){
+   layer.error=recipe.error||'';
+   layer.image=recipe.image||'';
+   layer.condition=recipe.conditional||'';
+   layer.enemyCount=recipe.monsters?.length||0;layer.enemyUnavailable=!!recipe.unavailable;
+   // Stable preview IDs are transient; replace with normal IDs when saved.
+   if(!layer.error)layer.entries=[...(recipe.entries||[]),...(includeEnemies?recipe.monsters||[]:[])].map((e,i)=>({id:'runner-preview:'+scope+':'+i,...e}));
+  }
+  if(layer.entries.length&&!layer.error)layer.rows=plan(m,layer.entries,r.pcs,r.npcs);
+  return layer;
+ }
+ function runnerModel(m,ctx,selected,includeEnemies){
+  const layers=layerDefs.map(d=>runnerLayer(m,ctx,d,includeEnemies===true?d.key==='encounters':!!includeEnemies?.[d.key])).filter(Boolean);
+  const chosen=layers.filter(l=>selected.has(l.key)&&!l.locked);
+  const entries=[],association={};
+  // The same canonical bakery NPC can appear in the welcome and optional
+  // merchant layer at the exact same coordinates. Combine only identical
+  // entries; differing identities/coordinates remain blocked by plan().
+  const byContent=new Map();
+  for(const l of chosen){
+   if(l.error||!l.entries.length)continue;
+   for(const e of l.entries){
+    const {id,...rest}=e,content=JSON.stringify(rest);
+    const shared=byContent.get(content);
+    if(shared&&shared.layer!==l.key){association[l.key+':'+id]=shared.entry.id;continue}
+    byContent.set(content,{entry:e,layer:l.key});entries.push(e);association[l.key+':'+id]=e.id;
+   }
+  }
+  const r=records(),rows=plan(m,entries,r.pcs,r.npcs);
+  return {layers,chosen:chosen.map(l=>l.key),association,rows,
+   blocked:chosen.some(l=>l.error||!l.entries.length)||rows.some(r=>r.status==='blocked'),
+   unsaved:chosen.filter(l=>!l.saved).map(l=>l.key),combat:!!db.combat?.active};
+ }
+ function runnerCurrent(){
+  if(!runner||JSON.stringify(runnerContext())!==runner.contextKey)throw Error('The Runner scene or map assignment changed. Close and reopen staging.');
+  if(!runner.mapId||!runnerOptions(runner.ctx).includes(runner.mapId)||runnerMap(runner.mapId)!==runner.map||JSON.stringify(runner.map)!==runner.baseline)throw Error('The map or its saved data changed. Close and reopen staging.');
+  if(!scopes(runner.map).some(s=>s.id===runner.ctx.scope))throw Error('The selected map no longer supports this scene scope.');
+  return runner.map;
+ }
+ function runnerMessage(msg){if(!runner)return;runner.message=msg;const node=runner.dialog.querySelector('#runner-staging-message');if(node)node.textContent=msg}
+ function runnerClose(){
+  if(!runner)return;
+  const d=runner.dialog;runner=null;d.close();d.remove();
+ }
+ function runnerChoose(id){
+  if(!runner)return;
+  try{
+   if(JSON.stringify(runnerContext())!==runner.contextKey)throw Error('The Runner scene changed. Close and reopen staging.');
+   if(id&&!runnerOptions(runner.ctx).includes(id))throw Error('Map choice is not available for this scene.');
+   if(runner.ctx.assigned&&id!==runner.ctx.assigned)throw Error('The saved map assignment is protected.');
+   runner.mapId=id;runner.map=runnerMap(id);runner.baseline=JSON.stringify(runner.map);runner.includeEnemies={};runner.selected=new Set();runner.message='';
+   if(runner.map){
+    const layers=runnerModel(runner.map,runner.ctx,runner.selected,false).layers;
+    for(const l of layers)if(!l.locked&&!l.error&&l.entries.length&&!l.optional&&!l.condition&&!l.missing.length)runner.selected.add(l.key);
+   }
+   runnerDraw();
+  }catch(e){
+   runner.selected=new Set();runner.modelKey='';
+   if(!runner.dialog.querySelector('#runner-staging-message'))runner.dialog.innerHTML='<div class="staging-header"><h2 id="runner-staging-title">Scene staging review</h2><button type="button" class="btn secondary" onclick="SHStaging.runnerClose()">Close</button></div><p id="runner-staging-message" role="status"></p>';
+   runnerMessage(e.message);
+  }
+ }
+ function runnerOpen(preselected=''){
+  if(page!=='runner'||editor||runner)return;
+  if(adventureRunnerPreserveStatus()==='failed'){alert('The current script draft could not be saved. Resolve storage before staging.');return}
+  const ctx=runnerContext();if(!ctx)return;
+  const d=document.createElement('dialog');d.id='runner-staging-dialog';d.className='map-staging-dialog runner-staging-dialog';d.setAttribute('aria-labelledby','runner-staging-title');
+  d.addEventListener('cancel',e=>{e.preventDefault();runnerClose()});document.body.append(d);
+  runner={ctx,contextKey:JSON.stringify(ctx),dialog:d,mapId:'',map:null,baseline:'',selected:new Set(),includeEnemies:{},message:'',modelKey:''};
+  try{runnerChoose(ctx.assigned|| (runnerOptions(ctx).includes(preselected)?preselected:''));d.showModal()}
+  catch(e){runnerClose();alert(e.message)}
+ }
+ function runnerToggle(key,on){
+  try{
+   const m=runnerCurrent(),l=runnerModel(m,runner.ctx,runner.selected,runner.includeEnemies).layers.find(l=>l.key===key);
+   if(!l||l.locked||(on&&(l.error||!l.entries.length)))throw Error('This layer cannot be selected.');
+   if(on)runner.selected.add(key);else runner.selected.delete(key);
+   runner.message='';runnerDraw();
+  }catch(e){runnerMessage(e.message)}
+ }
+ function runnerEnemies(key,on){
+  try{
+   const m=runnerCurrent(),def=layerDefs.find(d=>d.key===key),l=def&&runnerLayer(m,runner.ctx,def,false);
+   if(!l||l.saved||!l.enemyCount)throw Error('Optional creatures are unavailable or the layout is already saved.');
+   runner.includeEnemies[key]=on===true;
+   if(!runnerLayer(m,runner.ctx,def,runner.includeEnemies[key]).entries.length)runner.selected.delete(key);
+   runner.message='';runnerDraw();
+  }catch(e){runnerMessage(e.message)}
+ }
+ function runnerFresh(){
+  const m=runnerCurrent(),model=runnerModel(m,runner.ctx,runner.selected,runner.includeEnemies);
+  if(JSON.stringify(model)!==runner.modelKey)throw Error('Readiness changed since preview. Close and reopen to review again.');
+  if(!model.chosen.length||model.blocked)throw Error('Select at least one unblocked layer. Review or deselect blocked entries.');
+  return {m,model};
+ }
+ function runnerSave(){
+  try{
+   const {m,model}=runnerFresh();if(!model.unsaved.length)throw Error('Selected layouts are already saved.');
+   const changed=model.layers.filter(l=>model.unsaved.includes(l.key));
+   for(const l of changed){
+    const img=runner.dialog.querySelector('#runner-staging-grid .map-custom-image');
+    if(!img||!img.complete||img.naturalWidth!==1024||img.naturalHeight!==1536||img.getAttribute('src')!==l.image)throw Error('Approved artwork is not ready. Wait for the map image or reopen staging.');
+   }
+   const next=changed.map(l=>({scope:l.scope,geometry:signature(m),entries:l.entries.map(e=>({...e,id:uid()})),applied:false}));
+   commitLayouts(m,next,null);
+   runner.baseline=JSON.stringify(m);runner.message='Selected layouts saved. No tokens or markers placed. Confirm placement separately.';runnerDraw();
+  }catch(e){runnerMessage(e.message)}
+ }
+ function runnerApply(){
+  try{
+   const {m,model}=runnerFresh();
+   if(model.unsaved.length)throw Error('Save the selected layouts before placement.');
+   if(model.combat)throw Error('Placement is disabled during active combat.');
+   const chosen=model.layers.filter(l=>model.chosen.includes(l.key)),ready=model.rows.filter(r=>r.status==='ready');
+   const conditions=chosen.map(l=>l.condition).filter(Boolean);
+   const missing=chosen.flatMap(l=>l.missing);
+   if(!confirm('Place '+ready.length+' missing token(s)/DM marker(s) on '+m.name+'? '+(model.rows.length-ready.length)+' existing entries stay exactly where they are. Selected layouts will lock. No initiative, visibility, rewards or story outcomes will change.'+(conditions.length?'\n\nOnly confirm if true in play: '+conditions.join(' · '):'')+(missing.length?'\n\nUnavailable entries will be omitted: '+missing.join('; '):'')+(mapVisionEnabled(m)?'\nLive vision recalculates normally; explored fog remains unchanged.':'')))return;
+   const fresh=runnerFresh();if(fresh.model.combat)throw Error('Combat is now active.');
+   const next=chosen.map(l=>({...copy(saved(m,l.scope)),applied:true}));
+   commitLayouts(m,next,ready);
+   runner.baseline=JSON.stringify(m);runner.selected.clear();
+   runner.message='Placement completed. Existing positions and other maps were preserved. Applied layers are locked.';runnerDraw();
+  }catch(e){runnerMessage(e.message)}
+ }
+ function runnerEdit(key){
+  try{
+   const m=runnerCurrent(),l=runnerModel(m,runner.ctx,runner.selected,runner.includeEnemies).layers.find(l=>l.key===key);
+   if(!l||l.locked||layouts(m).filter(x=>x?.scope===l.scope).length>1)throw Error('This layer is locked or unavailable.');
+   const ctxKey=runner.contextKey,mapId=runner.mapId,draft=initialDraft(m,l.scope);
+   runnerClose();
+   editor={map:m,baseline:JSON.stringify(m),scope:l.scope,draft,original:JSON.stringify(draft),message:'',dialog:createDialog(),runnerContextKey:ctxKey,runnerMapId:mapId};
+   draw();editor.dialog.showModal();
+  }catch(e){if(editor){close(true);alert(e.message)}else runnerMessage(e.message)}
+ }
+ function runnerDraw(){
+  if(!runner)return;
+  const {ctx,dialog,map:m}=runner;
+  const options=runnerOptions(ctx);
+  const mapChoice=ctx.optional?'<label>Optional preparation map<select id="runner-staging-map" onchange="SHStaging.runnerChoose(this.value)"><option value="">Narrative only — no map</option>'+options.map(id=>{const a=runnerMap(id);return a?'<option value="'+esc(id)+'" '+(id===runner.mapId?'selected':'')+'>'+esc(a.name+(id===ctx.suggested?' (reviewed stand-in)':''))+'</option>':''}).join('')+'</select></label>':'';
+  const header='<div class="staging-header"><div><h2 id="runner-staging-title">Scene staging review</h2><p>'+esc(ctx.title)+' · DM only</p></div><button type="button" class="btn secondary" onclick="SHStaging.runnerClose()">Close</button></div>'+mapChoice;
+  if(!m){dialog.innerHTML=header+'<p class="staging-note">'+esc(ctx.assigned?'Assigned map unavailable; your choice is preserved.':ctx.optional?'This scene is narrative-first. Choose an optional map only to prepare tokens; no map assignment is saved.':'No map assigned. The saved narrative choice is preserved.')+'</p><p id="runner-staging-message" role="status">'+esc(runner.message)+'</p>';runner.modelKey='';return}
+  const model=runnerModel(m,ctx,runner.selected,runner.includeEnemies);runner.modelKey=JSON.stringify(model);
+  const pos=(x,y,n=1)=>'left:'+((x+n/2)/mapCols(m)*100)+'%;top:'+((y+n/2)/mapRows(m)*100)+'%;width:'+(n/mapCols(m)*100)+'%;height:'+(n/mapRows(m)*100)+'%';
+  const existing=(m.tokens||[]).map(t=>'<span class="staging-existing" title="'+esc(tokenLabel(t))+' — existing" style="'+pos(t.x,t.y,mapFootprint(t,m))+'"></span>').join('');
+  const dots=model.rows.map((r,i)=>r.status==='existing'||!Number.isInteger(r.entry.x)||!Number.isInteger(r.entry.y)||r.entry.x<0||r.entry.y<0||r.entry.x>=mapCols(m)||r.entry.y>=mapRows(m)?'':'<span class="staging-dot '+r.status+'" title="'+esc(r.name)+'" style="'+pos(r.entry.x,r.entry.y)+'">'+(i+1)+'</span>').join('');
+  const ready=model.rows.filter(r=>r.status==='ready').length,kept=model.rows.filter(r=>r.status==='existing').length,blocked=model.rows.filter(r=>r.status==='blocked').length;
+  const panels=model.layers.map(l=>{
+   const selected=runner.selected.has(l.key)&&!l.locked;
+   const rs=l.entries.map(e=>{const id=model.association[l.key+':'+e.id];return model.rows.find(r=>r.entry.id===id)||l.rows.find(r=>r.entry.id===e.id)});
+   const count=rs.filter(r=>r?.status==='blocked').length;
+   const unverified=l.locked?l.rows.filter(r=>r.status!=='existing').length:0;
+   const status=l.locked?'Placed · locked'+(unverified?' · '+unverified+' not verified; no replacement':''):l.error?'Needs review':!l.entries.length?l.saved?'Saved empty layout':'No reviewed entries':count?'Needs review':l.saved?'Saved · not placed':'Suggested · not saved';
+   return '<section class="runner-staging-layer" data-layer="'+l.key+'"><div class="staging-header"><label class="staging-check"><input type="checkbox" aria-label="Select '+esc(l.title)+'" '+(selected?'checked ':'')+(l.locked||(!selected&&(l.error||!l.entries.length))?'disabled ':'')+'onchange="SHStaging.runnerToggle(&quot;'+l.key+'&quot;,this.checked)"> <b>'+esc(l.title)+'</b></label><small>'+esc(status)+'</small></div>'+
+    (l.note?'<p>'+esc(l.note)+'</p>':'')+(l.error?'<p class="staging-note">'+esc(l.error)+'</p>':'')+
+    (l.condition?'<p class="staging-note">Optional — select only if true in play: '+esc(l.condition)+'</p>':'')+
+    (l.missing.length?'<p class="staging-note">Unavailable; selecting this layer stages eligible entries only: '+esc(l.missing.join('; '))+'</p>':'')+
+    (l.enemyCount?'<label class="staging-check"><input type="checkbox" aria-label="Include optional enemies" '+(runner.includeEnemies[l.key]?'checked ':'')+'onchange="SHStaging.runnerEnemies(&quot;'+l.key+'&quot;,this.checked)"> Include '+l.enemyCount+' optional hidden creature(s)</label><small>Does not add combatants. Choose before saving; applied layers cannot be repeated.</small>':'')+
+    (l.enemyUnavailable?'<small>Optional creatures unavailable; review planned encounter and party size.</small>':'')+
+    (l.entries.length?'<details><summary>'+l.entries.length+' planned entr'+(l.entries.length===1?'y':'ies')+(count?' · '+count+' blocked':'')+'</summary><ul>'+l.entries.map((e,i)=>{const r=rs[i];return '<li>'+esc(r?.name||label(e,records().pcs,records().npcs))+' — '+esc(l.locked?(r?.status==='existing'?'Locked · existing':'Locked · not verified; no replacement'):r?.reason||'Review required')+' ('+esc(String(e.x+1))+', '+esc(String(e.y+1))+')'+(e.kind==='monster'||e.kind==='marker'||e.kind==='npc'&&!e.visible?' · private':'')+'</li>'}).join('')+'</ul></details>':'')+
+    (!l.locked?'<button type="button" class="btn secondary small" onclick="SHStaging.runnerEdit(&quot;'+l.key+'&quot;)">Edit '+esc(l.title.toLowerCase())+'</button>':'')+'</section>';
+  }).join('');
+  dialog.innerHTML=header+'<p>'+esc(m.name)+' · '+mapCols(m)+' × '+mapRows(m)+' grid'+(ctx.optional?' · Optional preview only':ctx.manual?' · Manual assignment preserved':'')+'</p>'+
+   '<p class="staging-note">Select complete layers. Saving stores only new layouts; confirmation adds missing entries once. The active or shared map, existing positions and story progress never change automatically.</p>'+
+   '<div class="runner-staging-workspace"><div><div id="runner-staging-grid" role="img" aria-label="Private combined staging preview" style="width:min(100%,'+(58*mapCols(m)/mapRows(m)).toFixed(3)+'dvh);aspect-ratio:'+mapCols(m)+'/'+mapRows(m)+';--staging-cols:'+mapCols(m)+';--staging-rows:'+mapRows(m)+'"><div class="map-backdrop">'+mapCustomBackground(m,'dm')+'</div><div class="staging-grid-lines"></div>'+existing+dots+'</div><small>Outline = existing token · Number = selected planned entry · Red = blocked. Coordinates of existing tokens never change.</small>'+
+   '<p id="runner-staging-counts" class="staging-note">'+ready+' to add · '+kept+' existing preserved · '+blocked+' blocked</p>'+
+   '<ol class="runner-staging-positions">'+model.rows.map(r=>'<li>'+esc(r.name)+' — '+esc(r.reason)+'</li>').join('')+'</ol></div><div class="runner-staging-layers">'+panels+'</div></div>'+
+   '<p id="runner-staging-message" role="status">'+esc(runner.message||(model.combat?'Active combat: placement disabled.':model.blocked?'Resolve blocked entries in their layer editor, or deselect that layer.':''))+'</p>'+
+   '<div class="staging-actions"><button type="button" class="btn secondary" onclick="SHStaging.runnerSave()" '+(!model.unsaved.length||model.blocked?'disabled':'')+'>Save selected layouts</button><button type="button" class="btn" onclick="SHStaging.runnerApply()" '+(!model.chosen.length||model.unsaved.length||model.blocked||model.combat?'disabled':'')+'>Confirm selected placement</button></div>';
+ }
+
  // Prevent the pre-existing map arrow-key handler / fullscreen Esc from acting
  // while the modal is being edited, even if the focused element is a button.
  document.addEventListener('keydown',e=>{
@@ -554,6 +782,6 @@
   if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close()}
   else if(e.key.startsWith('Arrow')&& !['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName))e.stopImmediatePropagation();
  },true);
- root.SHStaging={open,close,setScope,switchLayer,switchEncounter,loadSuggested,loadNpcSuggested,loadEncounterSuggested,add,change,remove,rebase,saveLayout,apply,
+ root.SHStaging={runnerControl,runnerOpen,runnerClose,runnerChoose,runnerToggle,runnerEnemies,runnerSave,runnerApply,runnerEdit,open,close,setScope,switchLayer,switchEncounter,loadSuggested,loadNpcSuggested,loadEncounterSuggested,add,change,remove,rebase,saveLayout,apply,
   control:()=>'<button class="btn secondary small" type="button" onclick="SHStaging.open()">Scene staging</button>'};
 })(window);

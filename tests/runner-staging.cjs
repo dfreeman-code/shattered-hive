@@ -1,0 +1,131 @@
+'use strict';
+// Full Runner staging rehearsal with synthetic campaign only. All web traffic local.
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),{spawn}=require('node:child_process'),http=require('node:http');
+const PORT=8868,BASE='http://127.0.0.1:'+PORT+'/';
+async function ready(){for(let i=0;i<60;i++){try{await new Promise((ok,no)=>http.get(BASE,r=>{r.resume();r.statusCode===200?ok():no(Error('HTTP '+r.statusCode))}).on('error',no));return}catch{await new Promise(r=>setTimeout(r,150))}}throw Error('Server unavailable')}
+(async()=>{
+ const server=spawn('python3',['-m','http.server',String(PORT),'--bind','127.0.0.1'],{stdio:'ignore'});let browser;
+ try{
+  await ready();browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+  const context=await browser.newContext({viewport:{width:1440,height:900}});await context.route('**/*',r=>r.request().url().startsWith(BASE)?r.continue():r.abort());
+  const page=await context.newPage(),errors=[],prompts=[];let accept=true;page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>{prompts.push(d.message());return accept?d.accept():d.dismiss()});
+  await page.goto(BASE,{waitUntil:'domcontentloaded'});
+  await page.evaluate(()=>{
+   db.pcs=[
+    ['qa-0','Vismund Cygnus','Spiderkin','Wizard'],['qa-1','David','Mantisborn','Rogue'],['qa-2','Snoop Bugg','Spiderkin','Warlock'],['qa-3','Dr. Newton Sparknic','Firefly Folk','Ranger'],['qa-4','Mister Potts','Beetlekin','Paladin'],['qa-5','Jawshua Red Hawk','Antfolk','Fighter']
+   ].map(([id,name,species,c])=>({id,name,species,class:c,status:'Active',level:1}));
+   db.npcs=clone(VESPER_STORY_STARTERS.npcs);
+   for(const s of SHMerchants.model.SHOPS.filter(s=>s.id!=='bakery'))db.npcs.push({id:s.npcId,name:s.keeper,species:s.species,role:'Shopkeeper — '+s.name,status:'Alive',notes:'QA secret merchant'});
+   db.encounters=clone(CHRISTMAS_PREP_ENCOUNTERS);
+   db.evergardenCommerce={version:1,purses:[{id:'qa-0',seeds:1234,items:[]}],stock:[{shop:'bakery',item:'honeycake',qty:7,price:13}],relationships:[],log:[]};
+   db.combat={name:'QA',active:false,round:1,turn:0,participants:[],history:[]};
+   const ms=mapState();ms.scenes=[mapApprovedHomeHivePreset(),mapTopDownFrostedRootsPreset(),mapTopDownMushroomPreset(),mapTopDownChristmasTreePreset(),mapTopDownFrozenBerryPreset(),mapTopDownThreeGlassDoorsPreset(),mapTopDownGiftPileMazePreset(),mapTopDownStarlightRootShrinePreset(),mapTopDownTinselBellPreset()];
+   ms.active=ms.scenes[8].id;ms.viewMode='player';ms.selected=null;ms.fogTool='off';db.christmasSceneMaps={};
+   db.adventureScriptDraft={adventureId:'vesper-adventure-1',scenes:{'a1-scene-01':{readAloud:'QA approved welcome',clues:'QA private clue'}}};
+   db.christmasPrologueDraft={scenes:{'hero:qa-0':{readAloud:'QA approved introduction'}}};
+   save();goto('runner');adventureReadMode=true;christmasIntroSelection='hero:qa-0';render();
+  });
+  const dialog=page.locator('#runner-staging-dialog'),legacy=page.locator('#map-staging-dialog'),
+   saveLayout=dialog.getByRole('button',{name:'Save selected layouts',exact:true}),place=dialog.getByRole('button',{name:'Confirm selected placement',exact:true}),
+   mapSelect=dialog.locator('#runner-staging-map'),counts=dialog.locator('#runner-staging-counts'),msg=dialog.locator('#runner-staging-message');
+  const snapshot=()=>page.evaluate(()=>JSON.stringify(db));
+  const nonMap=()=>page.evaluate(()=>{const d=clone(db);delete d.maps;return d});
+  const state=()=>page.evaluate(()=>{const m=clone(db.maps);delete m.scenes;return m});
+  const getMap=id=>page.evaluate(id=>clone(db.maps.scenes.find(m=>m.id===id)),id);
+  const open=async(scene)=>{
+   await page.evaluate(s=>{christmasIntroSelection=s.startsWith('intro:')?s.slice(6):null;if(!christmasIntroSelection)adventurePreviewIndex=Number(s.slice(-2))-1;render()},scene);
+   await page.getByRole('button',{name:'Review scene staging',exact:true}).click();await dialog.waitFor();
+  };
+  const close=()=>dialog.getByRole('button',{name:'Close',exact:true}).click();
+  const choose=async(id)=>{assert.equal(await mapSelect.inputValue(),'');assert.match(await dialog.innerText(),/narrative-first/);await mapSelect.selectOption(id)};
+  const waitArt=()=>page.waitForFunction(()=>{const i=document.querySelector('#runner-staging-grid .map-custom-image');return i?.complete&&i.naturalWidth===1024&&i.naturalHeight===1536});
+  const layer=k=>dialog.locator('[data-layer="'+k+'"]');
+  const HOME='home-hive-orthographic-v1',ROOT='frosted-root-tunnels-orthographic-v1',MARKET='mushroom-market-orthographic-v1',TREE='caper-tree-base-orthographic-v1',BERRY='caper-frozen-berry-orthographic-v1',DOORS='caper-glass-doors-orthographic-v1',MAZE='caper-gift-maze-orthographic-v1',SHRINE='caper-starlight-shrine-orthographic-v1',TINSEL='caper-tinsel-crossing-orthographic-v1';
+  const scenes=[
+   [ROOT,'intro:hero:qa-0',1],[MARKET,'intro:hero:qa-1',1],[TREE,'intro:hero:qa-2',1],[HOME,'intro:hero:qa-3',1],[HOME,'intro:hero:qa-4',1],[ROOT,'intro:hero:qa-5',1],
+   [HOME,'intro:gathering',7],...[HOME,TREE,TREE,BERRY,DOORS,MAZE,SHRINE,SHRINE,TREE,SHRINE].map((id,i)=>[id,'a1-scene-'+String(i+1).padStart(2,'0'),[10,9,9,10,10,11,8,7,8,7][i]])
+  ];
+  const original=await snapshot(),otherOriginal=await nonMap(),mapStateOriginal=await state();
+  for(const [id,scene,n] of scenes){
+   await open(scene);if(await mapSelect.count())await choose(id);await waitArt();
+   assert.match(await counts.innerText(),new RegExp('^'+n+' to add · 0 existing preserved · 0 blocked$'),scene);
+   assert.equal(await dialog.locator('.staging-dot.ready').count(),n,scene);
+   assert(await place.isDisabled(),scene);assert.equal(await snapshot(),original,'Preview changed campaign: '+scene);
+   if(scene==='a1-scene-04'||scene==='a1-scene-07'){await layer('encounters').getByRole('checkbox',{name:'Include optional enemies'}).check();assert.equal(await dialog.locator('.staging-dot.ready').count(),n+(scene.endsWith('04')?2:1));assert.equal(await snapshot(),original)}
+   if(scene==='a1-scene-06'){const supplemental=layer('mapEncounter');assert.match(await supplemental.innerText(),/Manual supplemental option only/);await supplemental.getByRole('checkbox',{name:'Include optional enemies'}).check();assert.equal(await supplemental.getByRole('checkbox',{name:'Select Optional map-default encounter aids'}).isChecked(),false);assert.equal(await dialog.locator('.staging-dot.ready').count(),n);await supplemental.getByRole('checkbox',{name:'Select Optional map-default encounter aids'}).check();assert.equal(await dialog.locator('.staging-dot.ready').count(),n+1);assert.equal(await snapshot(),original);await supplemental.getByRole('checkbox',{name:'Include optional enemies'}).uncheck();assert.equal(await supplemental.getByRole('checkbox',{name:'Select Optional map-default encounter aids'}).isChecked(),false)}
+   if(scene==='a1-scene-04'||scene==='a1-scene-10'){assert.equal(await layer('npcs').getByRole('checkbox').isChecked(),false);assert.match(await layer('npcs').innerText(),/Only|only if true in play/)}
+   await close();
+  }
+  assert.deepEqual(await state(),mapStateOriginal);assert.deepEqual(await nonMap(),otherOriginal);
+  // The existing Prepare Scene checklist still serves its map/encounter/music references.
+  await page.evaluate(()=>{christmasIntroSelection=null;adventurePreviewIndex=1;render()});
+  await page.getByRole('button',{name:'Prepare Scene',exact:true}).click();const preflight=page.getByRole('dialog',{name:'Scene preparation checklist'});await preflight.getByRole('button',{name:'Review map staging'}).click();await waitArt();await close();await preflight.getByRole('button',{name:'Return to scene'}).click();assert.equal(await snapshot(),original);
+  // No automatic map choice, no fallback after an explicit no-map override, no suggestion on a different manual map.
+  await page.evaluate(()=>{db.christmasSceneMaps['a1-scene-01']=''});await open('a1-scene-01');assert.equal(await mapSelect.count(),0);assert.match(await dialog.innerText(),/No map assigned/);await close();
+  await page.evaluate(id=>{delete db.christmasSceneMaps['a1-scene-01'];db.christmasSceneMaps['a1-scene-02']=id},HOME);
+  await open('a1-scene-02');assert.match(await dialog.innerText(),/Manual assignment preserved/);assert(await saveLayout.isDisabled());assert(await place.isDisabled());await close();
+  await page.evaluate(()=>{delete db.christmasSceneMaps['a1-scene-02'];db.christmasSceneMaps['a1-scene-02']='missing-qa-map'});await open('a1-scene-02');assert.match(await dialog.innerText(),/Assigned map unavailable/);await close();await page.evaluate(()=>delete db.christmasSceneMaps['a1-scene-02']);
+  // A blocked suggested PC can be corrected in the original editor directly from Runner.
+  await page.evaluate(id=>{const m=db.maps.scenes.find(m=>m.id===id);m.fogWalls=[9*40+6]},ROOT);
+  await open('intro:hero:qa-0');await choose(ROOT);assert.match(await counts.innerText(),/1 blocked/);assert(await saveLayout.isDisabled());
+  await layer('players').getByRole('button',{name:'Edit players & manual entries'}).click();await legacy.waitFor();
+  await page.waitForFunction(()=>{const i=document.querySelector('#staging-grid .map-custom-image');return i?.complete&&i.naturalWidth===1024&&i.naturalHeight===1536});
+  await legacy.getByRole('button',{name:'Load suggested player positions'}).click();await legacy.getByLabel('Column for entry 1').fill('8');await legacy.getByLabel('Column for entry 1').press('Tab');await legacy.getByRole('button',{name:'Save layout',exact:true}).click();
+  assert.match(await legacy.locator('#staging-message').innerText(),/Layout saved/);await legacy.getByRole('button',{name:'Close',exact:true}).click();
+  assert.equal(await mapSelect.inputValue(),ROOT);assert.match(await layer('players').innerText(),/Saved · not placed/);assert(await saveLayout.isDisabled());assert(!(await place.isDisabled()));assert.deepEqual(await state(),mapStateOriginal);await close();
+  // Batch conflict across saved layers is blocked; stale map and roster changes fail closed.
+  await open('a1-scene-02');await waitArt();const beforeStale=await snapshot();await page.evaluate(()=>{window.qaOldNpcs=clone(db.npcs);db.npcs.find(n=>n.id==='vesper-tilly').status='Missing';SHStaging.runnerSave()});
+  assert.match(await msg.innerText(),/Readiness changed/);await page.evaluate(()=>db.npcs=window.qaOldNpcs);assert.equal(await snapshot(),beforeStale);await close();
+  await open('a1-scene-02');await page.evaluate(()=>{db.maps.scenes.find(m=>m.id==='caper-tree-base-orthographic-v1').revealed=[0];SHStaging.runnerSave()});assert.match(await msg.innerText(),/map or its saved data changed/i);await close();
+  await page.evaluate(()=>{db.maps.scenes.find(m=>m.id==='caper-tree-base-orthographic-v1').revealed=Array.from({length:2400},(_,i)=>i)});
+  // Two different layouts targeting the same square fail as a combined plan.
+  await page.evaluate(id=>{const m=db.maps.scenes.find(m=>m.id===id);window.qaTree=clone(m);m.sceneStagingV1=[{scope:'a1-scene-02',geometry:JSON.stringify([40,60,m.asset,m.theme,m.worldRedesignEnabled??null,null,null,null,2166136261]),applied:false,entries:[{id:'qa-custom',kind:'pc',ref:'qa-0',x:21,y:39}]}]},TREE);
+  await open('a1-scene-02');assert.match(await counts.innerText(),/1 blocked/);assert(await saveLayout.isDisabled());assert(await place.isDisabled());await layer('npcs').getByRole('checkbox').uncheck();assert.match(await counts.innerText(),/0 blocked/);await close();
+  await page.evaluate(id=>{const i=db.maps.scenes.findIndex(m=>m.id===id);db.maps.scenes[i]=window.qaTree},TREE);
+  // Complete all 17 scene reviews and explicit placements in the actual story order.
+  for(const [id,scene] of scenes){
+   await open(scene);if(await mapSelect.count())await choose(id);await waitArt();
+   if(scene==='a1-scene-01')await layer('merchants').getByRole('checkbox').check();
+   if(scene==='a1-scene-04'||scene==='a1-scene-07')await layer('encounters').getByRole('checkbox',{name:'Include optional enemies'}).check();
+   if(scene==='a1-scene-04'||scene==='a1-scene-10')await layer('npcs').getByRole('checkbox').check();
+   const before=await getMap(id),outside=await nonMap();assert.match(await counts.innerText(),/0 blocked$/,scene+' '+await counts.innerText());
+   if(scene==='a1-scene-01'){
+    // Same bakery appears in both scene NPCs and map-default shops, but is counted only once.
+    assert.match(await counts.innerText(),/^8 to add · 7 existing preserved · 0 blocked$/);
+    const all=await snapshot();await page.evaluate(()=>{window.qaStorage=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k===KEY)throw Error('QA quota');return window.qaStorage.call(this,k,v)}});
+    await saveLayout.click();assert.match(await msg.innerText(),/save failed/i);await page.evaluate(()=>Storage.prototype.setItem=window.qaStorage);assert.equal(await snapshot(),all);
+   }
+   if(!(await saveLayout.isDisabled())){await saveLayout.click();assert.match(await msg.innerText(),/Selected layouts saved/)}
+   const saved=await getMap(id);assert.deepEqual(saved.tokens,before.tokens);assert.deepEqual(saved.dmMarkers,before.dmMarkers);
+   assert(!(await place.isDisabled()),scene);
+   if(scene==='a1-scene-04'){
+    accept=false;await place.click();accept=true;assert.match(prompts.at(-1),/Only confirm if true in play/);assert.deepEqual(await getMap(id),saved);
+    await page.evaluate(()=>{window.qaStorage=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k===KEY)throw Error('QA quota');return window.qaStorage.call(this,k,v)}});
+    await place.click();assert.match(await msg.innerText(),/save failed/i);await page.evaluate(()=>Storage.prototype.setItem=window.qaStorage);assert.deepEqual(await getMap(id),saved);
+   }
+   await place.click();assert.match(await msg.innerText(),/Placement completed/,scene);
+   const after=await getMap(id);assert.deepEqual(after.tokens.slice(0,before.tokens.length),before.tokens,scene);assert.deepEqual(after.dmMarkers.slice(0,before.dmMarkers.length),before.dmMarkers,scene);assert.deepEqual(after.revealed,before.revealed);assert.deepEqual(after.fogWalls,before.fogWalls);
+   assert.deepEqual(await nonMap(),outside);assert.deepEqual(await state(),mapStateOriginal);assert(await place.isDisabled());await close();
+   if(scene==='a1-scene-02'){
+    // Move a PC manually in the synthetic fixture. Scene 3 must retain their progress.
+    await page.evaluate(id=>{const t=db.maps.scenes.find(m=>m.id===id).tokens.find(t=>t.ref==='qa-0');t.x=2;t.y=2;save()},TREE);
+   }
+  }
+  const home=await getMap(HOME),berry=await getMap(BERRY),shrine=await getMap(SHRINE),maze=await getMap(MAZE),tree=await getMap(TREE);
+  assert.equal(home.tokens.filter(t=>t.name==='Bramble Crust').length,1);assert.equal(home.tokens.filter(t=>t.kind==='pc').length,6);
+  assert.equal(berry.tokens.filter(t=>t.kind==='monster').length,2);assert.equal(shrine.tokens.filter(t=>t.kind==='monster').length,1);assert(!maze.tokens.some(t=>t.kind==='monster'));assert.equal(tree.tokens.find(t=>t.ref==='qa-0').x,2);assert.equal(tree.tokens.find(t=>t.ref==='qa-0').y,2);
+  assert(berry.tokens.filter(t=>t.kind==='monster').every(t=>t.showToPlayers===false&&!t.combatantId));assert(berry.dmMarkers.every(t=>typeof t.scriptScene==='number'));
+  // Locked scene remains locked after a deliberately removed token; no recreation.
+  await page.evaluate(id=>{const m=db.maps.scenes.find(m=>m.id===id);m.tokens=m.tokens.filter(t=>t.name!=='Snow-Tuft Mite 2');save()},BERRY);await open('a1-scene-04');assert.match(await layer('encounters').innerText(),/Placed · locked · 1 not verified/);assert(await place.isDisabled());await close();
+  assert.equal((await getMap(BERRY)).tokens.filter(t=>t.kind==='monster').length,1);
+  // Active combat blocks a new saved layer; no initiative or other changes.
+  await page.evaluate(id=>{db.christmasSceneMaps['a1-scene-02']=id;db.combat.active=true},TINSEL);await open('a1-scene-02');assert(await place.isDisabled());assert.match(await msg.innerText(),/Active combat/);await close();await page.evaluate(()=>{delete db.christmasSceneMaps['a1-scene-02'];db.combat.active=false});
+  // Hidden staged enemies, markers and layouts never flow to the TV even when fully revealed.
+  await page.evaluate(id=>{const m=db.maps.scenes.find(m=>m.id===id);m.playerShared=true;m.fogVision2=false;m.revealed=Array.from({length:2400},(_,i)=>i);db.maps.active=id;save()},BERRY);
+  const tv=await page.evaluate(()=>livePlayerSnapshot());assert(tv.scene);assert(!JSON.stringify(tv).includes('Snow-Tuft Mite')&&!JSON.stringify(tv).includes('Slippery ice')&&!JSON.stringify(tv).includes('sceneStagingV1'));
+  await page.reload({waitUntil:'domcontentloaded'});await page.evaluate(()=>{goto('runner');adventureReadMode=true});await open('a1-scene-04');assert.match(await layer('encounters').innerText(),/Placed · locked/);assert(await place.isDisabled());await close();
+  // Narrow screen: modal fits viewport, review still usable.
+  await page.setViewportSize({width:390,height:844});await open('a1-scene-04');const bounds=await dialog.boundingBox();assert(bounds.width<=390&&bounds.x>=0);await close();
+  assert.deepEqual(errors,[]);console.log('PASS: all 17 Runner scenes previewed and explicitly staged, narrative choice, preflight, custom layer editor, cross-layer bakery coalescing, optional presence/enemies, stale and active-combat guards, atomic save/placement rollback, existing positions, campaign data, TV privacy, reload and mobile');
+ }finally{if(browser)await browser.close();server.kill()}
+})().catch(e=>{console.error(e);process.exitCode=1});
