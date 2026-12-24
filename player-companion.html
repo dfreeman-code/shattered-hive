@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://tlfijoztmohqtqrmtmub.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>Evergarden · Player Companion</title>
+<link rel="stylesheet" href="assets/player-companion.css">
+<script defer src="assets/cloud-config.js"></script>
+<script defer src="assets/player-companion.js"></script>
+</head>
+<body class="sh-player-page">
+<header class="sh-player-masthead">
+  <div><p class="sh-player-brand">✿ The Shattered Hive</p><h1>Player Companion</h1></div>
+  <button type="button" id="companion-refresh">Refresh</button>
+</header>
+<main class="sh-player-main">
+  <p id="companion-status" role="status" aria-live="polite">Opening your private character sheet…</p>
+  <article id="companion-sheet" hidden aria-label="Your character sheet"></article>
+</main>
+<footer class="sh-player-footer">Read-only · Your DM manages campaign changes.</footer>
+</body>
+</html>
