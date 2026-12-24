@@ -10,3 +10,17 @@
 .staging-existing,.staging-dot{position:absolute;transform:translate(-50%,-50%);box-sizing:border-box;pointer-events:none}.staging-existing{border:2px solid #fff;background:#16261b88;border-radius:15%}.staging-dot{display:grid;place-items:center;background:#285d8dcc;color:white;outline:1px solid #cbe8ff;font-size:clamp(8px,1vw,12px);font-weight:700}.staging-dot.blocked{background:#a73636;outline-color:#ffe0c7}
 .staging-list{display:grid;gap:6px}.staging-row{display:grid;grid-template-columns:minmax(100px,1fr) 70px 70px auto auto;gap:8px;align-items:center;padding:8px;background:#244436;border-radius:6px}.staging-row b{overflow-wrap:anywhere}.map-staging-dialog .staging-check{flex-direction:row;align-items:center;gap:5px}.staging-actions{position:sticky;bottom:0;padding:10px 0;background:#163329;justify-content:flex-end}
 @media(max-width:650px){.staging-workspace{grid-template-columns:1fr}.staging-row{grid-template-columns:1fr 60px 60px}.staging-row>div{grid-column:1/-1}.staging-row button{grid-column:1/-1}.map-staging-dialog{padding:12px}}
+
+/* Unified Runner staging: keeps the original map editor styling and schema. */
+.runner-staging-control{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.runner-staging-dialog{width:min(1080px,96vw);max-width:96vw}
+.runner-staging-workspace{display:grid;grid-template-columns:minmax(220px,1fr) minmax(260px,1fr);gap:16px;align-items:start}
+#runner-staging-grid{position:relative;width:100%;max-width:100%;max-height:58dvh;overflow:hidden;box-sizing:border-box;background:#203a2a;border:1px solid #9eb3a0}
+#runner-staging-grid .map-backdrop{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#runner-staging-grid .map-backdrop img,#runner-staging-grid .map-backdrop svg{width:100%;height:100%;object-fit:fill}
+.runner-staging-layers{display:grid;gap:10px}.runner-staging-layer{border:1px solid #77977c;border-radius:8px;padding:10px;background:#244436;min-width:0;overflow-wrap:anywhere}
+.runner-staging-layer p,.runner-staging-layer li,.runner-staging-positions{font-size:13px;line-height:1.35}
+.runner-staging-layer details{margin:6px 0}.runner-staging-layer ul,.runner-staging-positions{padding-left:20px;margin:6px 0 10px}
+.runner-staging-layer input[type=checkbox]{width:18px;height:18px;flex:none}
+.runner-staging-positions{max-height:180px;overflow:auto}
+@media(max-width:650px){.runner-staging-workspace{grid-template-columns:1fr}.runner-staging-dialog{max-width:96vw}}
