@@ -655,7 +655,35 @@
     clearTimeout(timer);timer=null;linked=false;blocked=true;
     notify('Campaign replaced locally. Cloud auto-sync is paused to protect your previous cloud save. Download your cloud save or manually replace it after reviewing both backups.');
   }
+  // Narrow owner-only companion API. It never writes, uploads or replaces campaign data.
+  // Existing authentication/refresh handling is reused without exporting access tokens.
+  function companionStatus(){
+    return {account:session && session.user ? session.user.id : null,
+      confirmed:!!session && !!linked && !blocked && !busy && !timer && !hasUnconfirmedEdits()};
+  }
+  async function companionLink(operation,pcId,tokenHash){
+    if(!/^[A-Za-z0-9_-]{1,160}$/.test(String(pcId||'')))throw Error('Invalid character identifier.');
+    var before=companionStatus();
+    if(!before.account)throw Error('Sign in to your DM cloud account first.');
+    if(operation==='create'&&(!before.confirmed||!/^[a-f0-9]{64}$/.test(String(tokenHash||''))))throw Error('Confirm your latest cloud save before creating a player link.');
+    await ensureSession();
+    if(companionStatus().account!==before.account)throw Error('Cloud account changed. Reopen character sharing.');
+    var path='/rest/v1/shattered_hive_player_links?pc_id=eq.'+encodeURIComponent(pcId);
+    var result;
+    if(operation==='status')result=await request(path+'&select=expires_at','GET',undefined,true);
+    else if(operation==='create'){
+      if(!companionStatus().confirmed)throw Error('Confirm your latest cloud save first.');
+      result=await request('/rest/v1/rpc/shattered_hive_player_link_create','POST',{p_pc_id:pcId,p_token_hash:tokenHash},true);
+    }else if(operation==='revoke'){
+      await request(path,'DELETE',undefined,true);
+      result=await request(path+'&select=expires_at','GET',undefined,true);
+      if(!Array.isArray(result)||result.length)throw Error('Revocation could not be verified. Reopen character sharing.');
+    }else throw Error('Unknown player link operation.');
+    if(companionStatus().account!==before.account)throw Error('Cloud account changed. Reopen character sharing.');
+    return result;
+  }
   window.SHCloud = {
+    companionStatus:companionStatus, companionLink:companionLink,
     boot:boot, settingsHtml:settingsHtml, sendLink:sendLink, loadHistory:loadHistory, restoreRevision:restoreRevision,
     suspendForReplacement:suspendForReplacement,
     uploadFirst:function(){upload(true);}, uploadPending:function(){if(timer){clearTimeout(timer);timer=null;}upload(false);}, download:download, refresh:refresh,
