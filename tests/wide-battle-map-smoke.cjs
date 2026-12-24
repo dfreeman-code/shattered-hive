@@ -22,7 +22,7 @@ async function ready(){for(let i=0;i<50;i++){try{await new Promise((ok,bad)=>htt
   const collect=()=>page.evaluate(()=>{
    const board=document.querySelector('#map-board'),token=document.querySelector('[data-token="wide-map-tok"]'),npc=document.querySelector('[data-token="wide-map-npc"]');
    const r=board.getBoundingClientRect(),tr=token.getBoundingClientRect(),nr=npc.getBoundingClientRect();
-   return {w:r.width,h:r.height,ratio:r.width/r.height,tokenWidth:tr.width,npcWidth:nr.width,x:currentMap().tokens.find(t=>t.id==='wide-map-tok').x,y:currentMap().tokens.find(t=>t.id==='wide-map-tok').y,cols:mapCols(currentMap()),rows:mapRows(currentMap()),data:JSON.stringify(db)};
+   return {w:r.width,h:r.height,ratio:r.width/r.height,tokenWidth:tr.width,npcWidth:nr.width,cellWidth:board.clientWidth/mapCols(currentMap()),x:currentMap().tokens.find(t=>t.id==='wide-map-tok').x,y:currentMap().tokens.find(t=>t.id==='wide-map-tok').y,cols:mapCols(currentMap()),rows:mapRows(currentMap()),data:JSON.stringify(db)};
   });
   const before=await collect();
   assert.equal(await page.locator('.map-layout.is-wide').count(),0);
@@ -34,8 +34,10 @@ async function ready(){for(let i=0;i<50;i++){try{await new Promise((ok,bad)=>htt
   assert.equal(after.cols,before.cols);assert.equal(after.rows,before.rows);
   assert.equal(after.x,before.x);assert.equal(after.y,before.y);
   assert.equal(after.data,before.data,'Wide toggle mutated campaign JSON');
-  assert(after.tokenWidth<=52+2,'Large hero token should be capped near 52px in wide mode');
-  assert(after.tokenWidth<before.tokenWidth*1.25,'Hero token ballooned with map');
+  for(const measurement of [before,after]){
+   assert(Math.abs(measurement.tokenWidth/measurement.cellWidth-1)<.04,'Large hero token should occupy exactly one cell');
+   assert(Math.abs(measurement.npcWidth/measurement.cellWidth-1)<.04,'NPC should use the same grid-relative sizing');
+  }
   const sidebar=page.locator('.map-sidebar');const rect=await sidebar.boundingBox(),board=await page.locator('#map-board').boundingBox();
   assert(rect.y>=board.y+board.height-1,'DM controls should move below map in wide mode');
   assert.equal(await page.locator('[data-token="wide-map-npc"]').count(),1);
@@ -54,6 +56,6 @@ async function ready(){for(let i=0;i<50;i++){try{await new Promise((ok,bad)=>htt
   const small=await page.locator('#map-board').evaluate(el=>{const b=el.getBoundingClientRect();return b.width/b.height});
   assert(Math.abs(small-1)<0.04,'Mobile grid ratio changed');
   assert.deepEqual(errors,[]);
-  console.log('PASS: true larger map, original ratio, PC size cap, unchanged data, controls below, player safety, movement, persistence, mobile');
+  console.log('PASS: true larger map, original ratio, grid-relative token sizes, unchanged data, controls below, player safety, movement, persistence, mobile');
  }finally{if(browser)await browser.close();server.kill();}
 })().catch(e=>{console.error(e);process.exitCode=1});

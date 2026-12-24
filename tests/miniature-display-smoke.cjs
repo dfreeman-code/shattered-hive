@@ -22,11 +22,11 @@ async function ready(){for(let i=0;i<50;i++){try{await new Promise((ok,bad)=>htt
   });
   assert.equal(await page.locator('#map-mini-token-size').inputValue(),'standard');
   const before=await page.evaluate(()=>({position:currentMap().tokens.find(t=>t.id==='display-mini'),data:JSON.stringify(db)}));
-  assert.equal(await page.locator('#map-board').evaluate(el=>el.style.getPropertyValue('--mini-pc-token-width')),'5%');
+  assert.equal(await page.locator('#map-board').evaluate(el=>el.style.getPropertyValue('--map-token-scale')),'0.85');
   assert.equal(await page.locator('.pc-mini-portrait a').count(),0,'Portrait should not show without selection');
   await page.selectOption('#map-mini-token-size','large');
-  assert.equal(await page.locator('#map-board').evaluate(el=>el.style.getPropertyValue('--mini-pc-token-width')),'6.5%');
-  assert.equal(await page.locator('[data-token="display-mini"]').evaluate(el=>getComputedStyle(el).width.endsWith('px')),true);
+  assert.equal(await page.locator('#map-board').evaluate(el=>el.style.getPropertyValue('--map-token-scale')),'1');
+  assert(Math.abs(await page.locator('[data-token="display-mini"]').evaluate(el=>el.getBoundingClientRect().width/(document.getElementById('map-board').clientWidth/mapCols(currentMap())))-1)<.04,'Large token should occupy one grid cell');
   assert.equal(await page.locator('[data-token="display-monster"]').evaluate(el=>el.style.width),'','Monster inline style changed');
   assert.equal(await page.evaluate(()=>JSON.stringify(db)),before.data,'Sizing mutated campaign data');
   await page.evaluate(()=>{mapState().selected='display-mini';render()});
@@ -36,12 +36,12 @@ async function ready(){for(let i=0;i<50;i++){try{await new Promise((ok,bad)=>htt
   assert.equal(await link.getAttribute('target'),'_blank');
   await page.evaluate(()=>mapSetView('player'));
   assert.equal(await page.locator('#map-mini-token-size').inputValue(),'large');
-  assert.equal(await page.locator('#map-board').evaluate(el=>el.style.getPropertyValue('--mini-pc-token-width')),'6.5%');
+  assert.equal(await page.locator('#map-board').evaluate(el=>el.style.getPropertyValue('--map-token-scale')),'1');
   await page.reload();
   await page.evaluate(()=>goto('maps'));
   assert.equal(await page.locator('#map-mini-token-size').inputValue(),'large','Local size preference lost after refresh');
   await page.selectOption('#map-mini-token-size','compact');
-  assert.equal(await page.locator('#map-board').evaluate(el=>el.style.getPropertyValue('--mini-pc-token-width')),'4%');
+  assert.equal(await page.locator('#map-board').evaluate(el=>el.style.getPropertyValue('--map-token-scale')),'0.65');
   assert.deepEqual(failures,[]);
   console.log('PASS: miniature token sizes in both views, persistence, preview link, no campaign mutations');
  }finally{await browser.close();server.kill();}

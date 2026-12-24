@@ -178,6 +178,11 @@ body.tv-mode #tv-initiative:not([hidden]){display:block}
 .tv-initiative-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
 .tv-initiative-now{font-size:10px;font-weight:850;letter-spacing:.04em}
 @media(max-width:780px){#tv-initiative{width:155px;max-height:32vh;top:50%}}
+/* Independent player-display preference; drawn relative to cell width. */
+#live-board .token{width:calc(100% / var(--cols,30) * var(--tv-token-scale,.85));min-width:0;min-height:0;border-width:2px;box-shadow:0 2px 8px #0009}
+#live-board .token .symbol{font-size:clamp(8px,1vw,20px)}
+#tv-token-size{font:600 13px system-ui;padding:6px;border-radius:5px;background:#132e25;color:#fff6de;border:1px solid #d6ddb577;max-width:100%}
+#tv-camera-controls label{font-size:12px;color:#fff6de}
 </style>
 </head>
 <body>
@@ -186,7 +191,7 @@ body.tv-mode #tv-initiative:not([hidden]){display:block}
  <div class="status" id="status" role="status" aria-live="polite" data-online="false">Connecting to DM tab…</div>
  <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" id="tv-mode">📺 TV Mode</button><button type="button" id="fullscreen">⛶ Fullscreen</button></div>
 </header>
-<button type="button" id="tv-controls-toggle" aria-label="Show TV controls" aria-expanded="false" aria-controls="tv-camera-controls" title="Show TV controls">⚙</button><div id="tv-camera-controls" role="group" aria-label="Television map presentation"><button type="button" id="tv-fit" aria-pressed="false">Fit whole map</button><button type="button" id="tv-fill" aria-pressed="true">Fill TV</button><button type="button" id="tv-ambient" aria-pressed="true">✨ Effects On</button><button type="button" id="tv-party-toggle" aria-pressed="true" title="Show character cards in TV Mode">Party HUD On</button><button type="button" id="tv-screen-button" aria-pressed="false" aria-controls="tv-screen-report">Screen info</button></div><div id="tv-screen-report" role="status" aria-live="polite" data-visible="false"></div>
+<button type="button" id="tv-controls-toggle" aria-label="Show TV controls" aria-expanded="false" aria-controls="tv-camera-controls" title="Show TV controls">⚙</button><div id="tv-camera-controls" role="group" aria-label="Television map presentation"><button type="button" id="tv-fit" aria-pressed="false">Fit whole map</button><button type="button" id="tv-fill" aria-pressed="true">Fill TV</button><button type="button" id="tv-ambient" aria-pressed="true">✨ Effects On</button><button type="button" id="tv-party-toggle" aria-pressed="true" title="Show character cards in TV Mode">Party HUD On</button><label for="tv-token-size">Token size</label><select id="tv-token-size" aria-label="TV token size"><option value="compact">Compact (65%)</option><option value="standard">Standard (85%)</option><option value="large">Large (100%)</option></select><button type="button" id="tv-screen-button" aria-pressed="false" aria-controls="tv-screen-report">Screen info</button></div><div id="tv-screen-report" role="status" aria-live="polite" data-visible="false"></div>
 <div id="tv-hud" aria-hidden="true"><div id="tv-hud-scene"></div><div id="tv-hud-status" data-online="false">Connecting…</div></div><button type="button" id="tv-mode-exit" aria-label="Exit TV Mode" title="Exit TV Mode (Esc)">✕ Exit TV Mode</button>
 <section id="tv-initiative" aria-label="Shared initiative order" aria-live="polite" hidden></section>
 <section id="party-top" class="party-hud" aria-label="Party status top row"></section><section id="party-bottom" class="party-hud" aria-label="Party status bottom row"></section><main id="stage"><div class="placeholder"><h1>🐛 Waiting for the Dungeon Master</h1><p>Keep the DM tab open on this computer. Shared maps, revealed terrain, and visible tokens will appear here automatically.</p></div></main>
@@ -197,6 +202,8 @@ body.tv-mode #tv-initiative:not([hidden]){display:block}
 const status=document.getElementById('status'),stage=document.getElementById('stage'),footer=document.getElementById('footer');
 const session=new URLSearchParams(location.hash.slice(1)).get('session')||'';
 let channel=null,lastUpdate=0,lastSequence=0,tvMode=false,tvFill=true,tvAmbient=true,tvParty=true;
+const TV_TOKEN_SIZE_KEY='sh-tv-token-size-v1',TV_TOKEN_SIZES={compact:.65,standard:.85,large:1};
+let tvTokenSize='standard';try{const stored=localStorage.getItem(TV_TOKEN_SIZE_KEY);if(Object.hasOwn(TV_TOKEN_SIZES,stored))tvTokenSize=stored}catch(_){}
 const tvHudScene=document.getElementById('tv-hud-scene'),tvHudStatus=document.getElementById('tv-hud-status');
 function setStatus(label,online){status.textContent=label;status.dataset.online=online?'true':'false';tvHudStatus.textContent=label;tvHudStatus.dataset.online=online?'true':'false'}
 function waiting(message){
@@ -292,9 +299,7 @@ function playerRender(packet){
  board.style.setProperty('--cols',String(cols));board.style.setProperty('--rows',String(rows));board.style.setProperty('--ratio',String(cols/rows));
  board.dataset.theme=String(scene.theme||'blank').slice(0,32);
  board.setAttribute('role','img');board.setAttribute('aria-label',String(scene.name||'Shared map')+' player-safe tabletop');
- const sizes={compact:['4%','36px'],standard:['5%','44px'],large:['6.5%','52px']};
- const selected=sizes[scene.tokenSize]||sizes.standard;
- board.style.setProperty('--hero-width',selected[0]);board.style.setProperty('--hero-max',selected[1]);
+ board.style.setProperty('--tv-token-scale',TV_TOKEN_SIZES[tvTokenSize]);
  const art=document.createElement('div');art.className='art';const prefix='assets/maps/expansions/';const sideArt=typeof scene.sideArt==='string'&&scene.sideArt.startsWith(prefix)&&/^[a-z0-9-]+[.]svg$/i.test(scene.sideArt.slice(prefix.length))?scene.sideArt:'';
  if(sideArt){const extra=document.createElement('img');extra.src=sideArt;extra.alt='';extra.draggable=false;extra.style.position='absolute';extra.style.inset='0';extra.style.width='100%';extra.style.height='100%';extra.style.objectFit='fill';art.append(extra)}
  const src=safeAsset(scene.image);
@@ -352,6 +357,8 @@ if(!/^[a-f0-9-]{24,64}$/.test(session)||!('BroadcastChannel' in window)){
  },2000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)hello()});
 }
+const tvSizeControl=document.getElementById('tv-token-size');tvSizeControl.value=tvTokenSize;
+tvSizeControl.addEventListener('change',()=>{const value=tvSizeControl.value;if(!Object.hasOwn(TV_TOKEN_SIZES,value))return;tvTokenSize=value;try{localStorage.setItem(TV_TOKEN_SIZE_KEY,value)}catch(_){}document.getElementById('live-board')?.style.setProperty('--tv-token-scale',TV_TOKEN_SIZES[value]);tvShowControls(false)});
 function tvSetFraming(fill){tvFill=!!fill;document.body.classList.toggle('tv-fill',tvFill);document.body.classList.toggle('tv-fit',!tvFill);document.getElementById('tv-fill').setAttribute('aria-pressed',String(tvFill));document.getElementById('tv-fit').setAttribute('aria-pressed',String(!tvFill));}
 function tvSetAmbient(enabled){tvAmbient=!!enabled;document.body.classList.toggle('ambient-off',!tvAmbient);const button=document.getElementById('tv-ambient');button.setAttribute('aria-pressed',String(tvAmbient));button.textContent=tvAmbient?'✨ Effects On':'✨ Effects Off';}
 document.getElementById('tv-fill').addEventListener('click',()=>tvSetFraming(true));

@@ -53,6 +53,17 @@ try{
  await player.locator('#tv-controls-toggle').click();
  assert.equal(await player.locator('#tv-camera-controls').evaluate(el=>getComputedStyle(el).display),'flex');
  assert.equal(await player.locator('#tv-controls-toggle').getAttribute('aria-expanded'),'true');
+ const tvRatio=()=>player.evaluate(()=>{const b=document.getElementById('live-board'),token=b.querySelector('.token:not(.other)'),cols=Number(b.style.getPropertyValue('--cols'));return token.getBoundingClientRect().width/(b.clientWidth/cols)});
+ assert(Math.abs(await tvRatio()-.85)<.04,'TV token must default to 85% of one grid cell');
+ await player.selectOption('#tv-token-size','compact');
+ assert(Math.abs(await tvRatio()-.65)<.04,'TV compact token must occupy 65% of a cell');
+ assert.equal(await player.locator('#tv-camera-controls').evaluate(el=>getComputedStyle(el).display),'none');
+ await dm.selectOption('#map-mini-token-size','large');
+ await until(()=>player.evaluate(()=>document.getElementById('live-board')?.style.getPropertyValue('--tv-token-scale')==='0.65'));
+ assert(Math.abs(await tvRatio()-.65)<.04,'DM preference must not reset TV token sizing');
+ assert.equal(await dm.evaluate(()=>JSON.stringify(db)),prior,'Token size preferences must not change campaign data');
+ assert.equal(await player.evaluate(()=>localStorage.getItem('sh-tv-token-size-v1')),'compact');
+ await player.locator('#tv-controls-toggle').click();
  await player.locator('#tv-fit').click();
  assert.equal(await player.locator('#tv-camera-controls').evaluate(el=>getComputedStyle(el).display),'none','Camera controls should auto-close after selection');
  assert.equal(await player.locator('#tv-controls-toggle').getAttribute('aria-expanded'),'false');
