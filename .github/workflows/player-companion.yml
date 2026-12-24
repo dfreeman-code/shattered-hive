@@ -1,0 +1,42 @@
+name: Evergarden player companion privacy and browser tests
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  privacy-db:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: qa
+          POSTGRES_PASSWORD: qa-local-only
+          POSTGRES_DB: companion_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U qa -d companion_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test additive schema with disposable synthetic data
+        env:
+          PGPASSWORD: qa-local-only
+        run: psql -h 127.0.0.1 -U qa -d companion_test -v ON_ERROR_STOP=1 -f tests/player-companion-db.sql
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Player companion mock API and DM link controls
+        run: node tests/player-companion.cjs
