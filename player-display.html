@@ -179,8 +179,9 @@ body.tv-mode #tv-initiative:not([hidden]){display:block}
 .tv-initiative-now{font-size:10px;font-weight:850;letter-spacing:.04em}
 @media(max-width:780px){#tv-initiative{width:155px;max-height:32vh;top:50%}}
 /* Independent player-display preference; drawn relative to cell width. */
-#live-board .token{width:calc(100% / var(--cols,30) * var(--tv-token-scale,.85));min-width:0;min-height:0;border-width:2px;box-shadow:0 2px 8px #0009}
+#live-board .token{width:calc(100% / var(--cols,30) * var(--tv-token-scale,.85) * var(--token-footprint,1));min-width:0;min-height:0;border-width:2px;box-shadow:0 2px 8px #0009}
 #live-board .token .symbol{font-size:clamp(8px,1vw,20px)}
+#live-board .token.is-current-turn::after{content:'';position:absolute;inset:-4px;border:2px solid #97f3b3;border-radius:50%;box-shadow:0 0 8px #52d68a;pointer-events:none;z-index:5}
 #tv-token-size{font:600 13px system-ui;padding:6px;border-radius:5px;background:#132e25;color:#fff6de;border:1px solid #d6ddb577;max-width:100%}
 #tv-camera-controls label{font-size:12px;color:#fff6de}
 </style>
@@ -322,8 +323,10 @@ function playerRender(packet){
  for(const t of Array.isArray(scene.tokens)?scene.tokens:[]){
   if(!t||!Number.isInteger(t.x)||!Number.isInteger(t.y)||t.x<0||t.x>=cols||t.y<0||t.y>=rows)continue;
   if(!visible.has(t.y*cols+t.x))continue; // never show a creature only remembered from exploration
-  const el=document.createElement('div');el.className='token'+(t.kind==='pc'?'':' other');
-  el.style.left=((t.x+.5)/cols*100)+'%';el.style.top=((t.y+.5)/rows*100)+'%';
+  const span=t.kind!=='pc'&&Number.isInteger(t.footprint)&&t.footprint>=2&&t.footprint<=4&&t.x+t.footprint<=cols&&t.y+t.footprint<=rows?t.footprint:1;
+  const el=document.createElement('div');el.className='token'+(t.kind==='pc'?'':' other')+(t.activeTurn===true?' is-current-turn':'');
+  el.style.setProperty('--token-footprint',span);
+  el.style.left=((t.x+span/2)/cols*100)+'%';el.style.top=((t.y+span/2)/rows*100)+'%';
   if(/^#[0-9a-f]{6}$/i.test(t.bg||''))el.style.backgroundColor=t.bg;
   if(/^#[0-9a-f]{6}$/i.test(t.ring||''))el.style.borderColor=t.ring;
   const symbol=document.createElement('span');symbol.className='symbol';symbol.textContent=String(t.symbol||'●').slice(0,6);el.append(symbol);
