@@ -4634,21 +4634,32 @@ function mapInspectCapture(){
  if(sidebar&&sidebar.scrollHeight>sidebar.clientHeight)mapWorkspaceSidebarScroll=sidebar.scrollTop;
 }
 // Size the normal DM play canvas to the remaining viewport; preserve square cell geometry.
-function mapWorkspaceFit(v){
- const layout=v.closest('.map-workspace .map-layout:not(.is-wide)');
- if(!layout||window.innerWidth<1100)return;
+// In wide mode keep the existing per-size cap, additionally limiting growth relative to the fitted normal canvas.
+function mapWorkspaceFit(v,b,ratio){
+ const layout=v.closest('.map-workspace .map-layout');
+ if(!layout)return;
+ b.style.removeProperty('--mini-pc-token-max-width');
+ if(window.innerWidth<1100)return;
  const top=v.getBoundingClientRect().top+window.scrollY;
  const height=Math.max(280,Math.min(780,Math.floor(window.innerHeight-top-16)));
- layout.style.setProperty('--map-play-height',height+'px');
+ if(!layout.classList.contains('is-wide')){
+  layout.style.setProperty('--map-play-height',height+'px');
+  return;
+ }
+ // The standard workspace reserves 280px plus a 12px gap for its context panel.
+ const fitWidth=Math.min(Math.max(160,v.clientWidth-280-12-4),Math.max(160,height-4)*ratio);
+ const referenceToken=Math.max(20,(fitWidth-12)*parseFloat(miniTokenSize())/100);
+ const cap=Math.min(parseFloat(miniWideTokenCap()),referenceToken*1.15);
+ b.style.setProperty('--mini-pc-token-max-width',cap+'px');
 }
 window.addEventListener('resize',()=>{if(page==='maps'&&document.querySelector('.map-workspace')){mapInspectCapture();mapInspectApply()}});
 
 function mapInspectApply(resetPosition=false){
  const v=mapInspectActiveViewport(),b=v?.querySelector('#map-board');
  if(!v||!b)return;
- mapWorkspaceFit(v);
- const sidebar=mapWorkspaceSidebar();if(sidebar)sidebar.scrollTop=mapWorkspaceSidebarScroll;
  const ratio=mapCols(currentMap())/mapRows(currentMap());
+ mapWorkspaceFit(v,b,ratio);
+ const sidebar=mapWorkspaceSidebar();if(sidebar)sidebar.scrollTop=mapWorkspaceSidebarScroll;
  const maxW=Math.max(160,v.clientWidth-4),maxH=Math.max(160,v.clientHeight-4);
  const fitWidth=Math.min(maxW,maxH*ratio),actualWidth=fitWidth*mapInspectZoom;
  b.style.setProperty('width',actualWidth+'px','important');
