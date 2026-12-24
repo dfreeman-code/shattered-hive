@@ -42,7 +42,8 @@ function silentWav(){
    assert.equal(await page.evaluate(()=>audioProbe.sources.length),0);
    assert.ok(await panel.evaluate(e=>e.getBoundingClientRect().width<=innerWidth));
    const status=panel.locator('#sh-sound-status');
-   const form=panel.locator('form');
+   const form=panel.locator('#sh-sound-import');
+   await page.waitForFunction(()=>document.querySelector('#sh-sound-storage').textContent.includes('library loaded'));
    async function add(name,channel,buffer=silentWav()){
      await form.locator('[name=audioFiles]').setInputFiles({name,mimeType:'audio/wav',buffer});
      await form.locator('[name=category]').selectOption(channel);
@@ -89,7 +90,22 @@ function silentWav(){
    await panel.getByRole('button',{name:'Play quiet-ambience.wav'}).click();
    await page.waitForFunction(()=>document.querySelector('#sh-sound-count').textContent==='1 active sound');
    await panel.getByRole('button',{name:'Remove quiet-ambience.wav'}).click();
+   await page.waitForFunction(()=>document.querySelectorAll('#sh-sound-clips [data-clip]').length===2);
    assert.equal(await panel.locator('#sh-sound-count').textContent(),'0 active sounds');
+   const custom=panel.locator('#sh-sound-clips');
+   const effect=custom.locator('li').filter({hasText:'quiet-effect.wav'});
+   await effect.getByText('Edit name / channel').click();
+   await effect.getByLabel('Sound name').fill('My renamed effect');
+   await effect.getByLabel('Channel').selectOption('ambience');
+   await effect.getByRole('button',{name:'Save sound details'}).click();
+   await custom.getByRole('button',{name:'Play My renamed effect'}).waitFor();
+   await custom.getByRole('button',{name:'Favorite My renamed effect'}).click();
+   await page.waitForFunction(()=>document.querySelector('[aria-label="Favorite My renamed effect"]').getAttribute('aria-pressed')==='true');
+   await custom.getByRole('checkbox',{name:'Loop My renamed effect'}).click();
+   await page.waitForFunction(()=>{const x=document.querySelector('[aria-label="Loop My renamed effect"]');return x.checked&&!x.disabled;});
+   await panel.locator('#sh-sound-custom-favorites').check();
+   assert.equal(await custom.locator('li').count(),1);
+   await panel.locator('#sh-sound-custom-favorites').uncheck();
    const links=await panel.locator('#sh-sound-spotify-links a').evaluateAll(nodes=>nodes.map(a=>({href:a.href,target:a.target,rel:a.rel})));
    assert.ok(links.length>0);
    assert.ok(links.every(l=>new URL(l.href).hostname==='open.spotify.com'&&l.target==='_blank'&&l.rel.includes('noopener')));
@@ -105,6 +121,11 @@ function silentWav(){
    await library.getByRole('button',{name:'Play Starfall Gathering Bell'}).click();
    await page.waitForFunction(()=>document.querySelector('#sh-sound-count').textContent==='1 active sound');
    assert.equal(await page.evaluate(()=>audioProbe.sources.at(-1).loop),false);
+   await library.getByRole('button',{name:'Favorite Starfall Gathering Bell'}).click();
+   await library.getByRole('checkbox',{name:'Loop Starfall Gathering Bell'}).check();
+   await panel.locator('#sh-sound-library-favorites').check();
+   assert.equal(await library.locator('li').count(),1);
+   await panel.locator('#sh-sound-library-favorites').uncheck();
    await panel.getByRole('button',{name:'Stop all native sounds'}).click();
    assert.equal(await panel.locator('#sh-sound-count').textContent(),'0 active sounds');
    await panel.locator('#sh-sound-library-search').fill('starlight');
@@ -141,12 +162,72 @@ function silentWav(){
    console.log('PASS '+width+'px: 51 built-in catalog entries, search/filter, MP3 decoding, loop and overlap, cancelled pending playback and missing asset handling');
    await panel.getByRole('button',{name:'Close',exact:true}).click();
    await page.reload({waitUntil:'domcontentloaded'});
+   const reloadBefore=await snapshot(), reloadSaved=await saved();
    await launch.click();
-   assert.equal(await panel.locator('#sh-sound-clips [data-clip]').count(),0);
+   await page.waitForFunction(()=>document.querySelectorAll('#sh-sound-clips [data-clip]').length===2);
+   assert.equal(await panel.locator('#sh-sound-count').textContent(),'0 active sounds');
+   assert.equal(await page.evaluate(()=>audioProbe.sources.length),0,'restoration never starts audio');
+   assert.equal(await panel.getByRole('slider',{name:'Effects volume'}).inputValue(),'23');
+   assert.equal(await custom.getByRole('checkbox',{name:'Loop My renamed effect'}).isChecked(),true);
+   assert.equal(await custom.getByRole('button',{name:'Favorite My renamed effect'}).getAttribute('aria-pressed'),'true');
+   assert.match(await custom.locator('li').filter({hasText:'My renamed effect'}).innerText(),/Ambience.*Synthetic silent QA fixture.*Saved on device/);
+   await page.waitForFunction(()=>document.querySelectorAll('#sh-sound-library [data-clip]').length===51);
+   assert.equal(await library.getByRole('button',{name:'Favorite Starfall Gathering Bell'}).getAttribute('aria-pressed'),'true');
+   assert.equal(await library.getByRole('checkbox',{name:'Loop Starfall Gathering Bell'}).isChecked(),true);
+   await custom.getByRole('button',{name:'Play My renamed effect'}).click();
+   await page.waitForFunction(()=>document.querySelector('#sh-sound-count').textContent==='1 active sound');
+   assert.equal(await page.evaluate(()=>audioProbe.sources.at(-1).loop),true);
+   await panel.getByRole('button',{name:'Stop all native sounds'}).click();
+   assert.equal(await snapshot(),reloadBefore,'persisted audio cannot alter campaign data');
+   assert.equal(await saved(),reloadSaved,'persisted audio cannot alter campaign storage');
+   // Failure to write or delete a saved record must retain the prior record.
+   await page.evaluate(()=>{
+     const native=IDBDatabase.prototype.transaction;
+     IDBDatabase.prototype.transaction=function(store,mode,...rest){
+       if(this.name==='shattered-hive-sound-studio-v1'&&mode==='readwrite')throw new Error('Synthetic quota failure');
+       return native.call(this,store,mode,...rest);
+     };
+   });
+   await custom.getByRole('button',{name:'Remove My renamed effect'}).click();
+   await page.waitForFunction(()=>document.querySelector('#sh-sound-status').textContent.includes('Could not remove'));
+   assert.equal(await custom.locator('li').count(),2);
+   await add('session-only.wav','effects');
+   assert.match(await status.innerText(),/session-only/);
+   assert.match(await custom.locator('li').filter({hasText:'session-only.wav'}).innerText(),/Session only/);
+   await page.reload({waitUntil:'domcontentloaded'});
+   await launch.click();
+   await page.waitForFunction(()=>document.querySelectorAll('#sh-sound-clips [data-clip]').length===2);
+   assert.equal(await custom.getByRole('button',{name:'Play My renamed effect'}).count(),1);
+   assert.equal(await custom.getByRole('button',{name:'Play session-only.wav'}).count(),0);
    assert.equal(await panel.locator('#sh-sound-count').textContent(),'0 active sounds');
    assert.deepEqual(errors,[]);
+   console.log('PASS '+width+'px: persistent audio and metadata, favorites, mixer, no autoplay, deletion, write failure fallback and campaign isolation');
    console.log('PASS '+width+'px: native playback, loops, overlap, independent gain, stop/remove, permissions, invalid file, external links, command/runner and campaign isolation');
    await context.close();
   }
+  const blocked=await browser.newContext();
+  await blocked.route('**/*',route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
+  await blocked.addInitScript(()=>{
+    const native=IDBFactory.prototype.open;
+    IDBFactory.prototype.open=function(name,...args){
+      if(name==='shattered-hive-sound-studio-v1')throw new Error('Synthetic blocked storage');
+      return native.call(this,name,...args);
+    };
+  });
+  const page=await blocked.newPage();
+  await page.goto(base,{waitUntil:'domcontentloaded'});
+  await page.locator('#sh-sound-launch').click();
+  await page.waitForFunction(()=>document.querySelector('#sh-sound-storage').textContent.includes('storage unavailable'));
+  const form=page.locator('#sh-sound-import');
+  await form.locator('[name=audioFiles]').setInputFiles({name:'fallback.wav',mimeType:'audio/wav',buffer:silentWav()});
+  await form.locator('[name=permission]').fill('Synthetic');
+  await form.locator('[name=authorized]').check();
+  await form.getByRole('button',{name:'Add to soundboard'}).click();
+  await page.waitForFunction(()=>document.querySelector('#sh-sound-clips').textContent.includes('Session only'));
+  await page.getByRole('button',{name:'Play fallback.wav'}).click();
+  await page.waitForFunction(()=>document.querySelector('#sh-sound-count').textContent==='1 active sound');
+  await page.getByRole('button',{name:'Stop all native sounds'}).click();
+  console.log('PASS blocked IndexedDB: session-only import and playback remain available');
+  await blocked.close();
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
