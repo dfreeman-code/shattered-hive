@@ -1912,7 +1912,7 @@ async function guardedClick(p,locator){
   await mp.goto('http://127.0.0.1:8767/index.html');
   await mp.evaluate(()=>{
     const d=JSON.parse(localStorage.getItem('shattered-hive-v1'));
-    d.pcs=[{id:'money-test-a',name:'Synthetic Amber Hero',class:'Fighter',species:'Antfolk',level:1,status:'Active'},{id:'money-test-b',name:'Synthetic Shell Hero',class:'Wizard',species:'Spiderkin',level:1,status:'Active'}];
+    d.pcs=[{id:'money-test-a',name:'Synthetic Amber Hero',class:'Fighter',species:'Antfolk',level:1,status:'Active'},{id:'money-test-b',name:'Synthetic Shell Hero',class:'Wizard',species:'Spiderkin',level:12,status:'Active'}];
     d.sheets={'money-test-a':{...defaultSheet(d.pcs[0]),inventory:'Private original gear. Total starting currency: 13 GP.'},'money-test-b':{...defaultSheet(d.pcs[1]),inventory:'Private second gear. Total starting currency: 24 GP.'}};
     delete d.evergardenCommerce;
     localStorage.setItem('shattered-hive-v1',JSON.stringify(d));
@@ -1935,14 +1935,47 @@ async function guardedClick(p,locator){
     return {width:image.naturalWidth,height:image.naturalHeight,size:style.backgroundSize};
   });
   assert.deepEqual(sprite,{width:1448,height:1086,size:'400% 300%'},'Optimized original portrait image must actually decode');
-  const portraitPositions=[];
+  // Level-12 synthetic hero can inspect the entire catalog; switch back for Level-1 checks.
+  await mp.locator('#merchant-hero').selectOption('money-test-b');
+  const portraitPositions=[],describedGoods=new Set();
   for(const id of ['bakery','workshop','apothecary','market','provisions','inn','tea','tools','weavers','food']){
     await mp.locator('#merchant-shop').selectOption(id);
     const art=mp.locator('[data-merchant-portrait="'+id+'"]');
     assert.equal(await art.count(),1,'Each shop has one specific portrait');
     portraitPositions.push(await art.evaluate(el=>getComputedStyle(el,'::after').backgroundPosition));
+    const listed=await mp.locator('.merchant-stock-list .merchant-item-info').evaluateAll(els=>els.map(el=>({id:el.dataset.item,text:el.querySelector('.merchant-item-detail').textContent,hidden:el.querySelector('.merchant-item-detail').hidden})));
+    assert.ok(listed.every(x=>x.text.length>90&&x.text.includes('Use:')&&x.text.includes('Rules & limits:')&&x.hidden),'Every stock item has initially closed, useful detail');
+    for(const x of listed)describedGoods.add(x.id);
   }
   assert.equal(new Set(portraitPositions).size,10,'No duplicate portraits from sprite positions');
+  const catalogKeys=await mp.evaluate(()=>Object.keys(SHMerchants.model.GOODS).sort());
+  assert.equal(catalogKeys.length,35);
+  assert.deepEqual([...describedGoods].sort(),catalogKeys,'All goods and services have rendered descriptions');
+  await mp.locator('#merchant-hero').selectOption('money-test-a');
+  await mp.locator('#merchant-shop').selectOption('workshop');
+  assert.equal(await mp.locator('.merchant-stock-list [data-item="armor"]').count(),0,'Level 3 stock and description are absent from the DOM at Level 1');
+  assert.equal(await mp.locator('#merchant-stock-item option[value="armor"]').count(),0,'Level 3 stock-management option is absent at Level 1');
+  const dagger=mp.locator('.merchant-stock-list [data-item="dagger"]');
+  const daggerName=dagger.locator('button'),daggerDetail=dagger.locator('.merchant-item-detail');
+  await daggerName.hover();
+  assert.equal(await daggerDetail.isVisible(),true);
+  assert.equal(await daggerName.getAttribute('aria-expanded'),'true');
+  assert.match(await daggerDetail.innerText(),/1d4 piercing damage/);
+  assert.match(await daggerDetail.innerText(),/No poison/);
+  await mp.locator('.merchant-profile h3').hover();
+  assert.equal(await daggerDetail.isVisible(),false,'Pointer exit closes unpinned description');
+  await daggerName.focus();
+  assert.equal(await daggerDetail.isVisible(),true,'Keyboard focus opens description');
+  await daggerName.press('Escape');
+  assert.equal(await daggerDetail.isVisible(),false,'Escape dismisses description');
+  await daggerName.press('Enter');
+  assert.equal(await daggerDetail.isVisible(),true,'Keyboard activation pins description');
+  await daggerName.press('Enter');
+  assert.equal(await daggerDetail.isVisible(),false,'Second activation closes description');
+  await mp.locator('#merchant-shop').selectOption('apothecary');
+  await mp.locator('.merchant-stock-list [data-item="potion"] button').hover();
+  assert.match(await mp.locator('.merchant-stock-list [data-item="potion"] .merchant-item-detail').innerText(),/2d4 \+ 2 HP/);
+  await mp.locator('.merchant-profile h3').hover();
   await mp.locator('#merchant-shop').selectOption('bakery');
   assert.deepEqual(await mr(),merchantBefore,'Browsing stores and their portraits is read-only');
   assert.equal(await mp.locator('#merchant-start-am').inputValue(),'13');
@@ -1955,6 +1988,57 @@ async function guardedClick(p,locator){
   assert.equal(opened.evergardenCommerce.purses[1].seeds,2400);
   assert.deepEqual(opened.sheets,merchantBefore.sheets);
   assert.match(await mp.locator('.merchant-balance').innerText(),/13 AM · 0 SH · 0 SD/);
+  // Inspect every unlocked tier and each store using disposable in-memory hero levels.
+  // The real campaign is never involved; restore the synthetic fixture before trading.
+  const levelMatrix=await mp.evaluate(()=>{
+    const model=SHMerchants.model,hero=db.pcs.find(p=>p.id==='money-test-b'),original=hero.level,rows=[];
+    try{
+      for(const level of [1,2,3,4,5,7,8,9,10,11,12]){
+        hero.level=level;SHMerchants.setHero(hero.id);
+        for(const shop of model.SHOPS){
+          SHMerchants.setShop(shop.id);
+          const expected=Object.keys(shop.items).filter(id=>model.GOODS[id][3]<=level);
+          const ids=Array.from(document.querySelectorAll('.merchant-stock-list .merchant-item-info'),el=>el.dataset.item);
+          const edit=Array.from(document.querySelectorAll('#merchant-stock-item option'),el=>el.value);
+          const buy=Array.from(document.querySelectorAll('#merchant-buy-item option'),el=>el.value).filter(Boolean);
+          rows.push({level,shop:shop.id,expected,ids,edit,buy});
+        }
+      }
+    }finally{hero.level=original;SHMerchants.setHero('money-test-a');SHMerchants.setShop('bakery')}
+    return rows;
+  });
+  assert.equal(levelMatrix.length,110);
+  for(const row of levelMatrix){
+    assert.deepEqual(row.ids,row.expected,'Catalog tier: '+row.level+' / '+row.shop);
+    assert.deepEqual(row.edit,row.expected,'Stock management tier: '+row.level+' / '+row.shop);
+    assert.deepEqual(row.buy,row.expected,'Purchase tier: '+row.level+' / '+row.shop);
+  }
+  assert.deepEqual(await mr(),opened,'Viewing every availability tier makes no campaign writes');
+  // An above-level item already owned remains visible in holdings and can still be sold.
+  // A negotiated price cannot bypass the purchase gate, even if requested programmatically.
+  const heldAndGate=await mp.evaluate(()=>{
+    const model=SHMerchants.model,saved=db.evergardenCommerce;
+    let blocked=false;
+    try{
+      model.quote(db,saved,'money-test-a','workshop',{id:'armor',qty:1,unit:0},null);
+    }catch(e){blocked=/not yet available/.test(e.message)}
+    try{
+      db.evergardenCommerce=JSON.parse(JSON.stringify(saved));
+      model.purse(db.evergardenCommerce,'money-test-a').items.push({id:'armor',qty:1});
+      db.evergardenCommerce.stock.push({shop:'workshop',item:'armor',qty:7,price:4321});
+      SHMerchants.setHero('money-test-a');SHMerchants.setShop('workshop');
+      const hidden=!document.querySelector('.merchant-stock-list [data-item="armor"]')&&!document.querySelector('#merchant-stock-item option[value="armor"]')&&!document.querySelector('#merchant-buy-item option[value="armor"]');
+      const owned=!!document.querySelector('.merchant-wallet [data-item="armor"]')&&!!document.querySelector('#merchant-sell-item option[value="armor"]');
+      const sale=model.quote(db,db.evergardenCommerce,'money-test-a','workshop',null,{id:'armor',qty:1,unit:null});
+      SHMerchants.setHero('money-test-b');
+      const revealed=!!document.querySelector('.merchant-stock-list [data-item="armor"]')&&!!document.querySelector('#merchant-buy-item option[value="armor"]');
+      const preserved=model.stock(db.evergardenCommerce,'workshop','armor');
+      return {blocked,hidden,owned,soldPrice:sale.sell.unit,revealed,preserved};
+    }finally{db.evergardenCommerce=saved;SHMerchants.setHero('money-test-a');SHMerchants.setShop('bakery')}
+  });
+  assert.deepEqual(heldAndGate,{blocked:true,hidden:true,owned:true,soldPrice:2160,revealed:true,preserved:{shop:'workshop',item:'armor',qty:7,price:4321}},'Level filtering never deletes holdings or stock overrides and cannot bypass purchase gate');
+  assert.deepEqual(await mr(),opened,'Level changes and hidden inventory checks remain read-only');
+  console.log('PASS: 110 tier/shop combinations, locked goods absent, automatic unlock, checked purchase gate, owned items and stock preserved');
   const pay=mp.getByRole('button',{name:'Review & confirm transaction'});
   await mp.locator('#merchant-buy-item').selectOption('honeycake');
   await mp.locator('#merchant-buy-qty').fill('2');
@@ -1962,6 +2046,10 @@ async function guardedClick(p,locator){
   let money=await mr();
   assert.equal(money.evergardenCommerce.purses[0].seeds,1294);
   assert.deepEqual(money.evergardenCommerce.purses[0].items,[{id:'honeycake',qty:2}]);
+  await mp.locator('.merchant-wallet [data-item="honeycake"] button').hover();
+  assert.equal(await mp.locator('.merchant-wallet [data-item="honeycake"] .merchant-item-detail').isVisible(),true);
+  assert.match(await mp.locator('.merchant-wallet [data-item="honeycake"] .merchant-item-detail').innerText(),/Ordinary food/);
+  assert.deepEqual(await mr(),money,'Reading a purchased item changes no campaign data');
   assert.equal(money.evergardenCommerce.stock.find(x=>x.shop==='bakery'&&x.item==='honeycake').qty,22);
   await mp.locator('#merchant-sell-item').selectOption('honeycake');
   await pay.click();
@@ -2006,6 +2094,9 @@ async function guardedClick(p,locator){
   await mp.evaluate(()=>{selectedSheetPC='money-test-a';goto('sheet')});
   assert.match(await mp.locator('.merchant-sheet').innerText(),/13 AM · 9 SH · 1 SD/);
   assert.match(await mp.locator('.merchant-sheet').innerText(),/Dewdrop tea/);
+  await mp.locator('.merchant-sheet [data-item="tea"] button').focus();
+  assert.equal(await mp.locator('.merchant-sheet [data-item="tea"] .merchant-item-detail').isVisible(),true);
+  assert.match(await mp.locator('.merchant-sheet [data-item="tea"] .merchant-item-detail').innerText(),/not a potion/);
   const merchantAfter=await mr();
   for(const key of ['pcs','sheets','maps','decisions','sessions','quests','campaign','npcs','adventureScriptDraft','christmasPrologueDraft','combat','music'])assert.deepEqual(merchantAfter[key],merchantBefore[key],'Commerce must preserve '+key);
   assert.doesNotMatch(await mp.evaluate(()=>JSON.stringify(livePlayerSnapshot())),/evergardenCommerce|Synthetic reward|Dewdrop tea/,'Purse and merchant history remain DM-only');
@@ -2025,6 +2116,24 @@ async function guardedClick(p,locator){
   assert.equal(await mp.locator('#merchant-shop').inputValue(),'bakery');
   assert.deepEqual(merchantErrors,[],'No merchant browser errors');
   await merchantCtx.close();
+  const merchantTouch=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+  await merchantTouch.route(/https?:\/\/[^/]+\.supabase\.co\//,r=>r.abort());
+  const mt=await merchantTouch.newPage();
+  await mt.goto('http://127.0.0.1:8767/index.html');
+  await mt.evaluate(()=>goto('shops'));
+  await mt.locator('#merchant-shop').selectOption('bakery');
+  const touchBefore=await mt.evaluate(()=>localStorage.getItem('shattered-hive-v1'));
+  const touchItem=mt.locator('.merchant-stock-list [data-item="honeycake"]');
+  const touchName=touchItem.locator('button'),touchDetail=touchItem.locator('.merchant-item-detail');
+  await touchName.tap();
+  assert.equal(await touchDetail.isVisible(),true,'Touch opens description');
+  assert.match(await touchDetail.innerText(),/Ordinary food/);
+  assert.equal(await touchName.getAttribute('aria-expanded'),'true');
+  await touchName.tap();
+  assert.equal(await touchDetail.isVisible(),false,'Touch closes description');
+  assert.equal(await mt.evaluate(()=>localStorage.getItem('shattered-hive-v1')),touchBefore,'Touch descriptions are read-only');
+  await merchantTouch.close();
+  console.log('PASS: 35 catalog item descriptions, pointer, keyboard, touch, purse and sheet, no campaign writes');
   console.log('PASS: Evergarden purse conversion, opening balances, buy/sell/trade, loot, limits, cancellation, transactional rollback, reload, sheet, NPC and DM map links');
 
   const after=await read();

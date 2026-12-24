@@ -41,6 +41,17 @@
 .merchant-directory-head{justify-content:flex-start;gap:12px}.merchant-avatar.merchant-portrait-small{width:68px;height:68px;border-radius:13px}.merchant-page blockquote{margin:14px 0;padding:10px 14px;border-left:3px solid var(--gold);background:var(--light);font-style:italic}
 .merchant-stock-list{display:grid;gap:8px}.merchant-good{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:10px}
 .merchant-good b{white-space:nowrap}.merchant-good small,.merchant-history small{display:block;color:var(--muted)}
+/* Read-only catalog details: expand below the name so nothing covers checkout controls. */
+.merchant-good>div{flex:1;min-width:0}.merchant-good{align-items:flex-start}
+.merchant-item-info{min-width:0;max-width:100%}
+.merchant-item-name{border:0;background:none;color:var(--green);font-weight:750;text-align:left;padding:2px 0;max-width:100%;overflow-wrap:anywhere;line-height:1.45}
+.merchant-item-name:hover{text-decoration:underline}.merchant-item-name:focus-visible{outline:2px solid var(--green);outline-offset:3px;border-radius:3px}
+.merchant-item-icon{font-size:.85em;white-space:nowrap}
+.merchant-item-detail{background:var(--light);border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:8px;margin:6px 0 8px;padding:8px 10px;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.merchant-item-detail[hidden]{display:none}.merchant-item-detail p{margin:0 0 6px}.merchant-item-detail p:last-child{margin:0}
+@media(pointer:coarse){.merchant-item-name{padding:8px 0}}
+@media print{.merchant-sheet .merchant-item-name{display:inline!important;color:inherit;padding:0}.merchant-sheet .merchant-item-icon,.merchant-sheet .merchant-item-detail{display:none!important}}
+
 .merchant-balance{font-size:clamp(1.25rem,2.1vw,1.9rem);font-weight:750;color:var(--green);display:block;padding:9px 0}
 .merchant-coins{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .merchant-page details{margin:14px 0 8px;padding:9px 0;border-top:1px solid var(--line)}.merchant-page summary{cursor:pointer;font-weight:650}
