@@ -181,7 +181,7 @@ document.addEventListener('pointerover',e=>{
 });
 document.addEventListener('pointerout',e=>{
  if(popup?.contains(e.target)){if(!popup.contains(e.relatedTarget)&&!anchor?.contains(e.relatedTarget))deferClose();return}
- const el=target(e);if(el===anchor&&!el.contains(e.relatedTarget)&&!popup?.contains(e.relatedTarget))deferClose();
+ const el=target(e);if(el&&el===anchor&&!el.contains(e.relatedTarget)&&!popup?.contains(e.relatedTarget))deferClose();
 });
 document.addEventListener('focusin',e=>{
  if(skipFocus)return;
