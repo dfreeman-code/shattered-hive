@@ -173,6 +173,21 @@
  // A marker is a private reminder linked to the existing script, not a new
  // item, trap rule, outcome or combatant. Creatures are optional map tokens.
  const isEncounterScope=scope=>scope.startsWith('encounter:');
+ const sceneEnemyGroup=index=>index===3?'mites':index===6?'guardian':'';
+ function mapEnemyLayer(m,index){
+  const group=sceneEnemyGroup(index);
+  if(!group||adventureRunnerMapId(index)!==m.id)return null;
+  const sceneLayers=layouts(m).filter(l=>l?.scope==='encounter:'+adventureSceneId(index));
+  if(sceneLayers.length>1||sceneLayers.some(l=>!entriesValid(l.entries)))return null;
+  // A deliberate scene-specific monster selection always takes precedence.
+  if(sceneLayers[0]&&(sceneLayers[0].geometry!==signature(m)||!sceneLayers[0].entries.length||sceneLayers[0].entries.some(e=>e.kind==='monster')))return null;
+  const layers=layouts(m).filter(l=>l?.scope==='encounter:map');
+  if(layers.length!==1)return null;
+  const l=layers[0];
+  // Only an exact canonical enemy-only map layout is eligible, never a
+  // supplemental/custom encounter or a different scene's creatures.
+  return entriesValid(l.entries)&&l.entries.length&&l.entries.every(e=>e.kind==='monster'&&Object.hasOwn(OPTIONAL_ENCOUNTERS,e.canonicalEncounter)&&OPTIONAL_ENCOUNTERS[e.canonicalEncounter].group===group)?l:null;
+ }
  const guide=(map,n,x,y)=>({guideId:'caper-guide-'+map+'-'+n,x,y});
  const cue=(key,type,name,notes,scriptScene,scriptField,x,y)=>({key,type,name,notes,scriptScene,scriptField,x,y});
  const ENCOUNTER_SCENES={
@@ -262,11 +277,13 @@
   const scene=adventureSceneId(index),scope='encounter:'+scene;
   const layer=layouts(m).filter(l=>l?.scope===scope);
   if(layer.length>1)throw Error('Multiple saved encounter layouts. Review scene staging first.');
-  const savedLayer=layer[0],recipe=encounterRecipe(m,scope,records().pcs);
+  const sceneLayer=layer[0],mapLayer=mapEnemyLayer(m,index);
+  if(adventureRunnerMapId(index)!==m.id)throw Error('This map is not assigned to the reviewed encounter.');
+  const savedLayer=mapLayer||sceneLayer,recipe=encounterRecipe(m,scope,records().pcs);
   const selected=[];
   for(const key of keys){
    const def=OPTIONAL_ENCOUNTERS[key];
-   if(!Object.hasOwn(OPTIONAL_ENCOUNTERS,key)||!def||!['mites','guardian'].includes(def.group)||!eligibleEncounter(key,records().pcs))
+   if(!Object.hasOwn(OPTIONAL_ENCOUNTERS,key)||!def||def.group!==sceneEnemyGroup(index)||!eligibleEncounter(key,records().pcs))
     throw Error('This creature or party size is not eligible for the reviewed encounter.');
    const result=encounterExisting(m,{canonicalEncounter:key});
    if(result.error)throw Error(result.error);
@@ -280,6 +297,7 @@
     selected.push({key,name:def.name,tokenId:t.id,x:t.x,y:t.y});continue;
    }
    let entry;
+   if(sceneLayer&&(!entriesValid(sceneLayer.entries)||sceneLayer.geometry!==signature(m)))throw Error('Saved encounter layout needs review before launching.');
    if(savedLayer){
     // Do not recreate an intentionally omitted or deleted creature, or
     // reinterpret coordinates after the saved map geometry changed.
@@ -647,15 +665,22 @@
   {key:'mapManual',title:'Optional saved map-default entries',prefix:'',mapDefault:true}
  ];
  function runnerContext(){
-  if(page!=='runner')return null;
+  if(page!=='runner'&&!dm())return null;
+  let ctx;
   if(christmasIntroSelection!==null){
    const item=christmasIntroDescriptors().find(i=>i.id===christmasIntroSelection);if(!item)return null;
    const hero=HEROES.findIndex((_,i)=>canonicalIdentity(item.pc,i));
-   return {scope:'intro:'+item.id,title:item.title,optional:true,assigned:'',suggested:item.id==='gathering'?ART.home[0]:hero>=0?ART[SOLOS[hero][0]][0]:''};
-  }
+   ctx={scope:'intro:'+item.id,title:item.title,optional:true,assigned:'',suggested:item.id==='gathering'?ART.home[0]:hero>=0?ART[SOLOS[hero][0]][0]:''};
+  }else{
   const i=adventurePreviewIndex;if(!ADVENTURE_ONE_SCENES[i])return null;
   const assigned=adventureRunnerMapId(i),manual=adventureRunnerHasMapOverride(i);
-  return {scope:adventureSceneId(i),title:ADVENTURE_ONE_SCENES[i],assigned,manual,optional:i===0&&!manual&&!assigned,suggested:i===0&&!manual&&!assigned?ART.home[0]:''};
+  ctx={scope:adventureSceneId(i),title:ADVENTURE_ONE_SCENES[i],assigned,manual,optional:i===0&&!manual&&!assigned,suggested:i===0&&!manual&&!assigned?ART.home[0]:''};
+  }
+  if(page==='runner')return ctx;
+  const m=currentMap();
+  if(!m)return null;
+  if(ctx.assigned?ctx.assigned!==m.id:!ctx.optional||!(ctx.suggested===m.id||layouts(m).some(l=>[ctx.scope,'npc:'+ctx.scope,'encounter:'+ctx.scope].includes(l?.scope))))return null;
+  return {...ctx,assigned:m.id,fromMap:true};
  }
  const runnerMaps=()=>Array.isArray(db.maps?.scenes)?db.maps.scenes:[];
  function runnerMap(id){const matches=runnerMaps().filter(m=>m.id===id);return matches.length===1?matches[0]:null}
@@ -677,6 +702,11 @@
   const matches=layouts(m).filter(l=>l?.scope===scope),old=matches[0];
   if(def.mapDefault&&!recipe&&!old)return null;
   const layer={key:def.key,title:def.title,scope,saved:!!old,locked:old?.applied===true,entries:[],note:recipe?.note||'',missing:old?[]:recipe?.missing||[],condition:'',error:'',rows:[],image:'',enemyCount:0,enemyUnavailable:false,optional:!!def.mapDefault};
+  if(def.key==='mapEncounter'&&old&&ctx.scope.startsWith('a1-scene-')){
+   const i=ADVENTURE_ONE_SCENES.findIndex((_,i)=>adventureSceneId(i)===ctx.scope);
+   if(mapEnemyLayer(m,i)===old){layer.optional=false;layer.title='Scene enemies (DM-only)';}
+   else if(entriesValid(old.entries)&&old.entries.length&&old.entries.every(e=>e.kind==='monster'&&['mites','guardian'].includes(OPTIONAL_ENCOUNTERS[e.canonicalEncounter]?.group)))return null;
+  }
   if(matches.length>1){layer.error='Multiple saved layouts for this scope. Existing preparation is protected.';return layer}
   if(old){
    if(!entriesValid(old.entries)){layer.error='Saved layout is not recognized. No changes made.';return layer}
@@ -718,6 +748,54 @@
    blocked:chosen.some(l=>l.error||!l.entries.length)||rows.some(r=>r.status==='blocked'),
    unsaved:chosen.filter(l=>!l.saved).map(l=>l.key),combat:!!db.combat?.active};
  }
+ // Disposable, read-only DM projection of the current scene's saved layouts.
+ // Never emit a pin for a locked/deleted entry, stale geometry or other scene.
+ function readiness(m){
+  if(!dm()||currentMap()!==m)return null;
+  try{
+   const ctx=runnerContext();if(!ctx)return null;
+   const all=runnerModel(m,ctx,new Set(),{}).layers.filter(l=>!l.optional);
+   const chosen=new Set(all.filter(l=>l.saved&&!l.locked&&!l.error&&l.entries.length&&!l.condition).map(l=>l.key));
+   const combined=runnerModel(m,ctx,chosen,{}),pins=[],counts={placed:0,unplaced:0,review:0};
+   for(const l of all){
+    if(l.error){counts.review++;continue}
+    if(!l.saved){if(l.entries.length||l.missing.length)counts.review++;continue}
+    for(const r of l.rows){
+     const joined=combined.rows.find(x=>x.entry.id===combined.association[l.key+':'+r.entry.id]);
+     const row=joined||r;
+     if(r.status==='existing'){counts.placed++;continue}
+     if(l.locked||row.status!=='ready'){counts.review++;continue}
+     counts.unplaced++;
+     pins.push({id:l.key+':'+r.entry.id,name:r.name,entry:r.entry,scope:l.scope,condition:l.condition});
+     if(l.condition)counts.review++;
+    }
+   }
+   return {ctx,pins, ...counts};
+  }catch(_){return {pins:[],placed:0,unplaced:0,review:1};}
+ }
+ function mapReadinessControl(m){
+  const r=readiness(m);if(!r)return '';
+  return '<button type="button" class="btn secondary small" data-map-readiness onclick="SHStaging.runnerOpen()" title="Review current scene; no automatic changes">Scene readiness · '+r.unplaced+' unplaced'+(r.review?' · '+r.review+' review':'')+'</button>';
+ }
+ function sceneMarkerVisible(m,marker){
+  if(!marker.stagingEntryId)return true;
+  try{
+   const ctx=runnerContext();if(!ctx||!ctx.fromMap||ctx.assigned!==m.id)return true;
+   const owners=layouts(m).filter(l=>l.scope?.startsWith('encounter:a1-scene-')&&Array.isArray(l.entries)&&l.entries.some(e=>e.id===marker.stagingEntryId&&e.kind==='marker'));
+   return owners.length!==1||owners[0].scope==='encounter:'+ctx.scope;
+  }catch(_){return true}
+ }
+ function preparedPin(m,id){return readiness(m)?.pins.find(p=>p.id===id)||null}
+ function preparedPins(m){
+  if(!dm()||mapState().fogTool!=='off')return '';
+  const r=readiness(m);if(!r?.pins.length)return '';
+  const groups=new Map();
+  return '<div class="sh-map-activity-layer sh-prepared-layer" aria-label="DM prepared positions">'+r.pins.map(p=>{
+   const e=p.entry,k=e.x+':'+e.y,n=groups.get(k)??(dmMarkerList(m).some(t=>t.x===e.x&&t.y===e.y)?1:0);groups.set(k,n+1);
+   const icon={pc:'P',npc:'N',monster:'⚔',marker:e.type}[e.kind]||'?';
+   return '<button type="button" class="sh-map-activity sh-prepared-pin" data-map-prepared="'+esc(p.id)+'" aria-label="Prepared placement: '+esc(p.name)+'" style="left:'+((e.x+.5)/mapCols(m)*100)+'%;top:'+((e.y+.5)/mapRows(m)*100)+'%;margin-left:'+(n*19)+'px"><span aria-hidden="true">'+esc(icon)+'</span></button>';
+  }).join('')+'</div>';
+ }
  function runnerCurrent(){
   if(!runner||JSON.stringify(runnerContext())!==runner.contextKey)throw Error('The Runner scene or map assignment changed. Close and reopen staging.');
   if(!runner.mapId||!runnerOptions(runner.ctx).includes(runner.mapId)||runnerMap(runner.mapId)!==runner.map||JSON.stringify(runner.map)!==runner.baseline)throw Error('The map or its saved data changed. Close and reopen staging.');
@@ -727,7 +805,7 @@
  function runnerMessage(msg){if(!runner)return;runner.message=msg;const node=runner.dialog.querySelector('#runner-staging-message');if(node)node.textContent=msg}
  function runnerClose(){
   if(!runner)return;
-  const d=runner.dialog;runner=null;d.close();d.remove();
+  const d=runner.dialog,refresh=runner.ctx.fromMap&&runner.changed;runner=null;d.close();d.remove();if(refresh&&dm())render();
  }
  function runnerChoose(id){
   if(!runner)return;
@@ -748,11 +826,11 @@
   }
  }
  function runnerOpen(preselected=''){
-  if(page!=='runner'||editor||runner)return;
-  if(adventureRunnerPreserveStatus()==='failed'){alert('The current script draft could not be saved. Resolve storage before staging.');return}
+  if((page!=='runner'&&!dm())||editor||runner)return;
+  if(page==='runner'&&adventureRunnerPreserveStatus()==='failed'){alert('The current script draft could not be saved. Resolve storage before staging.');return}
   const ctx=runnerContext();if(!ctx)return;
   const d=document.createElement('dialog');d.id='runner-staging-dialog';d.className='map-staging-dialog runner-staging-dialog';d.setAttribute('aria-labelledby','runner-staging-title');
-  d.addEventListener('cancel',e=>{e.preventDefault();runnerClose()});document.body.append(d);
+  d.addEventListener('cancel',e=>{e.preventDefault();runnerClose()});(document.fullscreenElement||document.body).append(d);
   runner={ctx,contextKey:JSON.stringify(ctx),dialog:d,mapId:'',map:null,baseline:'',selected:new Set(),includeEnemies:{},message:'',modelKey:''};
   try{runnerChoose(ctx.assigned|| (runnerOptions(ctx).includes(preselected)?preselected:''));d.showModal()}
   catch(e){runnerClose();alert(e.message)}
@@ -790,7 +868,7 @@
    }
    const next=changed.map(l=>({scope:l.scope,geometry:signature(m),entries:l.entries.map(e=>({...e,id:uid()})),applied:false}));
    commitLayouts(m,next,null);
-   runner.baseline=JSON.stringify(m);runner.message='Selected layouts saved. No tokens or markers placed. Confirm placement separately.';runnerDraw();
+   runner.changed=true;runner.baseline=JSON.stringify(m);runner.message='Selected layouts saved. No tokens or markers placed. Confirm placement separately.';runnerDraw();
   }catch(e){runnerMessage(e.message)}
  }
  function runnerApply(){
@@ -805,7 +883,7 @@
    const fresh=runnerFresh();if(fresh.model.combat)throw Error('Combat is now active.');
    const next=chosen.map(l=>({...copy(saved(m,l.scope)),applied:true}));
    commitLayouts(m,next,ready);
-   runner.baseline=JSON.stringify(m);runner.selected.clear();
+   runner.changed=true;runner.baseline=JSON.stringify(m);runner.selected.clear();
    runner.message='Placement completed. Existing positions and other maps were preserved. Applied layers are locked.';runnerDraw();
   }catch(e){runnerMessage(e.message)}
  }
@@ -823,7 +901,7 @@
   if(!runner)return;
   const {ctx,dialog,map:m}=runner;
   const options=runnerOptions(ctx);
-  const mapChoice=ctx.optional?'<label>Optional preparation map<select id="runner-staging-map" onchange="SHStaging.runnerChoose(this.value)"><option value="">Narrative only — no map</option>'+options.map(id=>{const a=runnerMap(id);return a?'<option value="'+esc(id)+'" '+(id===runner.mapId?'selected':'')+'>'+esc(a.name+(id===ctx.suggested?' (reviewed stand-in)':''))+'</option>':''}).join('')+'</select></label>':'';
+  const mapChoice=ctx.optional&&!ctx.fromMap?'<label>Optional preparation map<select id="runner-staging-map" onchange="SHStaging.runnerChoose(this.value)"><option value="">Narrative only — no map</option>'+options.map(id=>{const a=runnerMap(id);return a?'<option value="'+esc(id)+'" '+(id===runner.mapId?'selected':'')+'>'+esc(a.name+(id===ctx.suggested?' (reviewed stand-in)':''))+'</option>':''}).join('')+'</select></label>':'';
   const header='<div class="staging-header"><div><h2 id="runner-staging-title">Scene staging review</h2><p>'+esc(ctx.title)+' · DM only</p></div><button type="button" class="btn secondary" onclick="SHStaging.runnerClose()">Close</button></div>'+mapChoice;
   if(!m){dialog.innerHTML=header+'<p class="staging-note">'+esc(ctx.assigned?'Assigned map unavailable; your choice is preserved.':ctx.optional?'This scene is narrative-first. Choose an optional map only to prepare tokens; no map assignment is saved.':'No map assigned. The saved narrative choice is preserved.')+'</p><p id="runner-staging-message" role="status">'+esc(runner.message)+'</p>';runner.modelKey='';return}
   const model=runnerModel(m,ctx,runner.selected,runner.includeEnemies);runner.modelKey=JSON.stringify(model);
@@ -862,6 +940,6 @@
   if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close()}
   else if(e.key.startsWith('Arrow')&& !['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName))e.stopImmediatePropagation();
  },true);
- root.SHStaging={launchEnemyPlan,combatPlacementIssue,combatLinkIssue,runnerControl,runnerOpen,runnerClose,runnerChoose,runnerToggle,runnerEnemies,runnerSave,runnerApply,runnerEdit,open,close,setScope,switchLayer,switchEncounter,loadSuggested,loadNpcSuggested,loadEncounterSuggested,add,change,remove,rebase,saveLayout,apply,
+ root.SHStaging={sceneMarkerVisible,mapReadinessControl,preparedPin,preparedPins,launchEnemyPlan,combatPlacementIssue,combatLinkIssue,runnerControl,runnerOpen,runnerClose,runnerChoose,runnerToggle,runnerEnemies,runnerSave,runnerApply,runnerEdit,open,close,setScope,switchLayer,switchEncounter,loadSuggested,loadNpcSuggested,loadEncounterSuggested,add,change,remove,rebase,saveLayout,apply,
   control:()=>'<button class="btn secondary small" type="button" onclick="SHStaging.open()">Scene staging</button>'};
 })(window);
