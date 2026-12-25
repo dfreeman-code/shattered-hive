@@ -21,7 +21,7 @@ async function ready(){for(let i=0;i<60;i++){try{await new Promise((ok,no)=>http
   });
   const page=await context.newPage(),errors=[];let accept=true;page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.type()==='alert'||accept?d.accept():d.dismiss());
   await page.goto(BASE,{waitUntil:'domcontentloaded'});
-  assert.deepEqual(mapScriptRequests.sort(),['/assets/guided-dm.js?v=26bfb6f','/assets/scene-staging.js?v=26bfb6f','/assets/sound-studio.js?v=1bc4197']);
+  assert.deepEqual(mapScriptRequests.sort(),['/assets/guided-dm.js?v=26bfb6f','/assets/scene-staging.js?v=26bfb6f','/assets/sound-studio.js?v=ef65482']);
   assert.equal(await page.evaluate(()=>typeof SHStaging.batchControl==='function'&&typeof SHGuided.page==='function'),true);
   console.log('PASS versioned map, guided DM and sound scripts bypass simulated old unversioned cache');
 

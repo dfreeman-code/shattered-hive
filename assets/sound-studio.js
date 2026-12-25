@@ -508,7 +508,7 @@
       const [label,query]=suggestions[0];append({track:query},label,'suggestion');
     }
     for(const [label,query] of suggestions.slice(1))append({track:query},label,'suggestion');
-    section.append(el('h4','Spotify music'),el('p','Opens in Spotify. Search suggestions let you choose a playlist; playback and volume stay in Spotify.',{class:'muted'}),links);
+    section.append(el('h5','Spotify music'),el('p','Opens in Spotify. Search suggestions let you choose a playlist; playback and volume stay in Spotify.',{class:'muted'}),links);
     root.append(section);
   }
   function renderSceneControls(){
@@ -603,6 +603,7 @@
       .sh-scene-cue button:first-child{flex:1 1 100px;white-space:normal;text-align:left}
       .sh-scene-cue small{font-size:.72rem}
       [data-scene-spotify]{border-top:1px solid var(--line);padding-top:8px;margin:8px 0}
+      [data-scene-spotify] h5{margin:0;font-size:.95rem}
       .sh-scene-spotify-links{display:flex;flex-direction:column;gap:6px;min-width:0}
       .sh-scene-spotify-links a{white-space:normal;overflow-wrap:anywhere;text-align:left;max-width:100%}
       .sh-scene-sounds details summary{cursor:pointer}
