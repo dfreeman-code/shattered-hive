@@ -88,6 +88,7 @@ function info(m,kind,id){
   const i=marker.scriptScene,field=marker.scriptField,linked=validScene(i)&&fields.includes(field);
   const script=linked?String(adventureRunnerScene(i)[field]||''):'';
   const actions=validScene(i)?[openScene(i,linked?field:'all'),...recordActionsForScene(i)]:[];
+  const launch=marker.type==='E'&&root.SHEncounterLaunch?.action(m,i);if(launch)actions.unshift(launch);
   return rows(marker.title||'DM map marker',[['Type',DM_MARKER_TYPES[marker.type]?.label||'Marker'],['DM notes',marker.notes],
    ['Linked script',linked?ADVENTURE_ONE_SCENES[i]+' · '+field:'No scene field linked'],['Current script reference',script]],actions);
  }
@@ -115,6 +116,7 @@ function info(m,kind,id){
   const enc=def?.id?unique(db.encounters,def.id):null;
   const i=def?.scene,actions=[];
   if(enc)actions.push(encounterAction(enc));
+  const launch=card&&root.SHEncounterLaunch?.action(m,i);if(launch)actions.unshift(launch);
   if(validScene(i))actions.push(openScene(i,'encounters'));
   if(t.combatantId&&unique(db.combat?.participants,t.combatantId))actions.push({label:'Open Combat Tracker',run:()=>goto('combat')});
   return rows(tokenLabel(t),[['Type',card?.tag||'Monster token'],['HP (map token)',t.hp],['Condition',t.condition],
