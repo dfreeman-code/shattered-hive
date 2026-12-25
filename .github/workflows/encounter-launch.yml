@@ -13,6 +13,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Check encounter launch model
+        run: node tests/encounter-launch-model.cjs
       - name: Install Chromium
         run: |
           npm install --no-save --no-package-lock playwright@1.56.1
