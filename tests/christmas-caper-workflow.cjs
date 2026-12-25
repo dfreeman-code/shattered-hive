@@ -596,6 +596,7 @@ async function guardedClick(p,locator){
   });
   await prepPage.reload();
   await prepPage.evaluate(()=>goto('sheet'));
+  await prepPage.locator('details[data-gameplay-disclosure="sheet-review"] > summary').click();
   assert.equal(await prepPage.locator('.hero-ready-card').count(),6,'All six PC reviews appear');
   assert.match(await prepPage.locator('#hero-party-readiness').innerText(),/0\/6 reviewed/);
   const prepState=()=>prepPage.evaluate(()=>JSON.parse(localStorage.getItem('shattered-hive-v1')));
@@ -610,6 +611,7 @@ async function guardedClick(p,locator){
   assert.ok(prepAfter.decisions.every(x=>x.status==='Not decided'),'Review status cannot decide story');
   await prepPage.reload();
   await prepPage.evaluate(()=>goto('sheet'));
+  await prepPage.locator('details[data-gameplay-disclosure="sheet-review"] > summary').click();
   await prepPage.locator('.hero-ready-card').first().locator('summary').click();
   assert.equal(await prepPage.locator('.hero-ready-card').first().locator('input[type=checkbox]').first().isChecked(),true,
     'Review acknowledgment should survive reload');

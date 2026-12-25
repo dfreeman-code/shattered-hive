@@ -460,6 +460,9 @@ async function clickGuardedScene(p,locator){
    selectedSheetPC=db.pcs[0].id;
    goto('sheet');
   });
+  const prep=page.locator('details[data-gameplay-disclosure="sheet-review"]');
+  assert.equal(await prep.evaluate(el=>el.open),false,'Character reviews should start collapsed');
+  await prep.locator(':scope > summary').click();
   const first=page.locator('.hero-ready-card').first();
   const second=page.locator('.hero-ready-card').nth(1);
   assert.equal(await page.locator('.hero-ready-card').count(),6);
@@ -484,6 +487,8 @@ async function clickGuardedScene(p,locator){
   assert.equal(stored.resources,true);
   await page.reload();
   await page.evaluate(()=>goto('sheet'));
+  assert.equal(await prep.evaluate(el=>el.open),false,'Fresh load defaults to gameplay layout');
+  await prep.locator(':scope > summary').click();
   assert.equal(await page.locator('.hero-ready-card').first().locator('.hero-review-count').innerText(),'4/5');
   assert.equal(await page.locator('#hero-review-total').innerText(),'0/6 reviewed');
  });
