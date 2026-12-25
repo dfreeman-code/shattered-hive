@@ -47,6 +47,14 @@ async function ready(){for(let n=0;n<60;n++){try{await new Promise((ok,no)=>http
   const confirm=async()=>{await page.locator('#ar-transition-decisions').check();await page.getByRole('button',{name:'Confirm next scene'}).click()};
   await page.locator('[data-guided-enter]').click();await guided.waitFor();
   const baseline=await snap();
+  // A malformed legacy optional-map layout must never crash the guided reading screen.
+  const malformed=await page.evaluate(()=>{
+   const m=mapState().scenes[0],old=m.sceneStagingV1;
+   m.sceneStagingV1={legacy:'unrecognized'};const before=JSON.stringify(db);
+   const r=SHStaging.guidedReview();const unchanged=JSON.stringify(db)===before;
+   m.sceneStagingV1=old;return {message:r.message,unchanged};
+  });
+  assert.deepEqual(malformed,{message:'Saved staging requires review; no data changed',unchanged:true});
   for(let i=0;i<scenes.length;i++){
    assert.equal(Number(await page.locator('#guided-scene-select').inputValue()),i);
    const expected=await page.evaluate(()=>{const item=christmasIntroDescriptors().find(x=>x.id===christmasIntroSelection);return item?christmasIntroDraft(item):adventureRunnerScene(adventurePreviewIndex)});
