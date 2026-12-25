@@ -4,20 +4,24 @@
 (function(root){
 'use strict';
 const SPECS={
+ 2:{card:'frost-fleas',preset:'flea',keys:['flea-1','flea-2','flea-3'],optional:true,defaultCount:2},
+ 5:{card:'ribbon-seven',preset:'ribbon',keys:['ribbon','ribbon-2'],optional:true,defaultCount:1},
  3:{card:'mites',record:'caper-encounter-mites',preset:'mite',keys:['mite-1','mite-2']},
  6:{card:'guardian',record:'caper-encounter-guardian',preset:'guardian',keys:['guardian']}
 };
 let review=null;
 const spec=i=>Object.hasOwn(SPECS,i)?SPECS[i]:null;
+const supports=i=>!!spec(i)&&(!spec(i).optional||christmasOptionalBattleCard(i)===spec(i).card);
 const card=i=>CHRISTMAS_COMBAT_RUN_CARDS.find(c=>c.id===spec(i)?.card);
 const title=i=>ADVENTURE_ONE_SCENES[i]+' — staged (map launch)';
-const context=(m,i)=>!!spec(i)&&page==='maps'&&mapState().viewMode==='dm'&&mapState().fogTool==='off'&&
+const context=(m,i)=>supports(i)&&page==='maps'&&mapState().viewMode==='dm'&&mapState().fogTool==='off'&&
  christmasIntroSelection===null&&adventurePreviewIndex===i&&currentMap()===m&&adventureRunnerMapId(i)===m?.id&&!!m.id;
-const present=(m,i)=>!!spec(i)&&page==='maps'&&mapState().viewMode==='dm'&&christmasIntroSelection===null&&
+const present=(m,i)=>supports(i)&&page==='maps'&&mapState().viewMode==='dm'&&christmasIntroSelection===null&&
  adventurePreviewIndex===i&&adventureRunnerMapId(i)===m?.id&&!!m.id;
 const activeParty=()=>db.pcs.filter(p=>!['retired','deceased','away'].includes(String(p.status||'').trim().toLowerCase()));
-const enemyName=(key)=>key==='guardian'?'Hollowroot Guardian':'Snow-Tuft Mite '+key.slice(-1);
+const enemyName=(key)=>key==='guardian'?'Hollowroot Guardian':key==='ribbon'?'Ribbon Snare Wisp':key==='ribbon-2'?'Ribbon Snare Wisp 2':key.startsWith('flea-')?'Frost Flea '+key.slice(-1):'Snow-Tuft Mite '+key.slice(-1);
 function allowed(i){
+ if(!supports(i))return [];
  const size=activeParty().length;
  return spec(i)?.preset==='mite'?(size===6||size===7&&root.SHSeventhHero?.seven())?spec(i).keys:size===3?[spec(i).keys[0]]:[]:spec(i)?.keys||[];
 }
@@ -30,16 +34,20 @@ function build(m,i,keys){
  if(party.length!==christmasActivePartySize()||!party.length||party.some(p=>typeof p.id!=='string'||!p.id)||new Set(party.map(p=>p.id)).size!==party.length)
   throw Error('Review active character records before staging.');
  if(!keys.length||new Set(keys).size!==keys.length||keys.some(k=>!allowed(i).includes(k)))
-  throw Error('Select at least one eligible creature. Mite staging uses the reviewed three-, six- or seven-hero encounter.');
- const cfg=spec(i),matches=db.encounters.filter(r=>r.id===cfg.record),approved=CHRISTMAS_PREP_ENCOUNTERS.find(r=>r.id===cfg.record);
- if(matches.length!==1||!approved)throw Error('The approved encounter record is missing or duplicated.');
- const actual=christmasEncounterReference(matches[0]);
- if(actual.status!=='Planned'||actual.name!==approved.name||actual.location!==approved.location||actual.enemies!==approved.enemies)
-  throw Error('The encounter record differs from the reviewed planned preset. Use the existing Combat Tracker manually.');
+  throw Error('Select at least one eligible creature for the reviewed party size.');
+ const cfg=spec(i);
+ // Optional seven-hero cards are separate bundled references, not saved encounter records.
+ if(!cfg.optional){
+  const matches=db.encounters.filter(r=>r.id===cfg.record),approved=CHRISTMAS_PREP_ENCOUNTERS.find(r=>r.id===cfg.record);
+  if(matches.length!==1||!approved)throw Error('The approved encounter record is missing or duplicated.');
+  const actual=christmasEncounterReference(matches[0]);
+  if(actual.status!=='Planned'||actual.name!==approved.name||actual.location!==approved.location||actual.enemies!==approved.enemies)
+   throw Error('The encounter record differs from the reviewed planned preset. Use the existing Combat Tracker manually.');
+ }
  if(!Array.isArray(m.tokens)||m.tokens.some(t=>!t||typeof t.id!=='string'||!t.id)||new Set(m.tokens.map(t=>t.id)).size!==m.tokens.length)
   throw Error('Map token identities need review.');
  // Reuse the staging engine rather than scaling or guessing coordinates.
- const rows=root.SHStaging.launchEnemyPlan(m,i,keys);
+ const rows=cfg.optional?root.SHStaging.optionalBattlePlan(m,i,keys):root.SHStaging.launchEnemyPlan(m,i,keys);
  if(new Set(rows.filter(r=>r.tokenId).map(r=>r.tokenId)).size!==rows.filter(r=>r.tokenId).length)
   throw Error('Creature token identities overlap. Review the map.');
  const preset=christmasCombatPreset(cfg.preset);
@@ -83,7 +91,7 @@ function open(i=adventurePreviewIndex){
  const d=document.createElement('dialog');d.className='card sh-encounter-launch';d.setAttribute('aria-label','Prepare encounter');
  d.innerHTML='<div class="headrow"><h2>⚔ '+esc(c.title)+'</h2><button type="button" class="btn secondary" data-launch-close>Close</button></div>'+
   '<p><b>When to fight:</b> '+esc(c.trigger)+'</p><p><b>Alternatives:</b> '+esc(c.alternatives)+'</p>'+
-  '<fieldset><legend>Choose enemies</legend>'+allowed(i).map(k=>'<label><input type="checkbox" data-launch-key value="'+esc(k)+'" checked> '+esc(enemyName(k))+'</label>').join('')+'</fieldset>'+
+  '<fieldset><legend>Choose enemies</legend>'+allowed(i).map((k,j)=>'<label><input type="checkbox" data-launch-key value="'+esc(k)+'" '+(j<(spec(i).defaultCount??spec(i).keys.length)?'checked':'')+'> '+esc(enemyName(k))+'</label>').join('')+'</fieldset>'+
   '<div data-launch-plan></div><details><summary>Attacks, terrain and tactics</summary><p>'+esc(c.units)+'</p><p>'+esc(c.tactics)+'</p><p>'+esc(c.terrain)+'</p><p>'+esc(c.scaling)+'</p></details>'+
   '<label><input type="checkbox" data-launch-reveal checked> Reveal chosen enemies in Player View (existing fog still applies)</label>'+
   '<label><input type="checkbox" data-launch-tv '+(mapAvailable(m)?'':'disabled')+'> Show initiative on the TV once combat starts</label>'+
@@ -136,7 +144,7 @@ function control(m){
 // Identify a map-launched encounter from the existing tracker name and linked
 // creature tokens; no extra campaign fields or saved UI preferences.
 function combatReference(c){
- const i=[3,6].find(i=>c.name===title(i));if(i===undefined||!c.participants.length)return '';
+ const i=[2,3,5,6].find(i=>c.name===title(i));if(i===undefined||!c.participants.length)return '';
  const ids=new Set(c.participants.filter(p=>!p.pcId).map(p=>p.id));
  const maps=mapState().scenes.filter(m=>m.tokens?.some(t=>ids.has(t.combatantId)));
  const m=maps.length===1?maps[0]:null,x=card(i);
@@ -152,5 +160,5 @@ function back(i){
  goto('maps');
 }
 document.addEventListener('keydown',e=>{if(!review?.dialog.open)return;if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close()}else if(e.key.startsWith('Arrow')&&!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName))e.stopImmediatePropagation()},true);
-root.SHEncounterLaunch={open,action,control,combatReference,back,closeIfStale:()=>{if(review&&!context(review.m,review.i))close()}};
+root.SHEncounterLaunch={supports,open,action,control,combatReference,back,closeIfStale:()=>{if(review&&!context(review.m,review.i))close()}};
 })(window);

@@ -234,12 +234,17 @@
   'mite-1':{group:'mites',name:'Snow-Tuft Mite 1',x:33,y:22,record:'caper-encounter-mites'},
   'mite-2':{group:'mites',name:'Snow-Tuft Mite 2',x:32,y:32,record:'caper-encounter-mites'},
   guardian:{group:'guardian',name:'Hollowroot Guardian',x:20,y:45,record:'caper-encounter-guardian'},
-  ribbon:{group:'ribbons',name:'Ribbon Snare Wisp',x:30,y:28}
+  ribbon:{group:'ribbons',name:'Ribbon Snare Wisp',x:30,y:28},
+  'ribbon-2':{group:'ribbons',name:'Ribbon Snare Wisp 2',x:30,y:39},
+  'flea-1':{group:'frost-fleas',name:'Frost Flea 1',x:35,y:20},
+  'flea-2':{group:'frost-fleas',name:'Frost Flea 2',x:35,y:29},
+  'flea-3':{group:'frost-fleas',name:'Frost Flea 3',x:33,y:34}
  };
  function eligibleEncounter(key,pcs){
   const def=OPTIONAL_ENCOUNTERS[key];if(!Object.hasOwn(OPTIONAL_ENCOUNTERS,key)||!def)return false;
   const card=CHRISTMAS_COMBAT_RUN_CARDS.find(c=>c.id===def.group);
   if(!card)return false;
+  if(key==='ribbon-2'||def.group==='frost-fleas')return !!root.SHSeventhHero?.seven(pcs);
   if(key==='ribbon')return card.scenes.length===0&&card.presets.some(p=>p[0]==='ribbon'&&p[1]===1);
   const matches=(db.encounters||[]).filter(r=>r.id===def.record),source=CHRISTMAS_PREP_ENCOUNTERS.find(r=>r.id===def.record);
   if(matches.length!==1||!source)return false;
@@ -272,7 +277,7 @@
    if(!g)return {note,error:'Approved DM guide unavailable. Use manual staging.'};
    entries.push({kind:'marker',type:g.type,name:g.title||g.name,notes:g.notes,x:start.x,y:start.y,scriptScene:g.scriptScene,scriptField:g.scriptField,canonicalEncounter:start.guideId||start.key,guideId:start.guideId||null});
   }
-  const monsters=Object.entries(OPTIONAL_ENCOUNTERS).filter(([key,d])=>d.group===group&&eligibleEncounter(key,pcs)).map(([key,d])=>({kind:'monster',name:d.name,x:d.x,y:d.y,canonicalEncounter:key}));
+  const monsters=Object.entries(OPTIONAL_ENCOUNTERS).filter(([key,d])=>d.group===group&&key!=='ribbon-2'&&eligibleEncounter(key,pcs)).map(([key,d])=>({kind:'monster',name:d.name,x:d.x,y:d.y,canonicalEncounter:key}));
   return {note,image:'assets/maps/'+file+'-approved-top-down.webp',entries,monsters,group,unavailable:!!group&&!monsters.length};
  }
  function encounterAlias(name){
@@ -280,7 +285,10 @@
   const mite=/^snow-tuft mite(?: \(draft\))?(?: ([12]))?$/.exec(n)||/^snow-tuft mite ([12]) \(draft\)$/.exec(n);
   if(mite)return {group:'mites',key:mite[1]?'mite-'+mite[1]:null};
   if(/^hollowroot guardian(?: \(draft\))?$/.test(n))return {group:'guardian',key:'guardian'};
-  if(/^ribbon snare wisp(?: \(optional draft\))?$/.test(n))return {group:'ribbons',key:'ribbon'};
+  const ribbon=/^ribbon snare wisp(?: \(optional draft\))?(?: ([12]))?$/.exec(n);
+  if(ribbon)return {group:'ribbons',key:ribbon[1]==='2'?'ribbon-2':'ribbon'};
+  const flea=/^frost flea(?: \(optional draft\))?(?: ([123]))?$/.exec(n);
+  if(flea)return {group:'frost-fleas',key:flea[1]?'flea-'+flea[1]:null};
   return null;
  }
  function encounterExisting(m,e){
@@ -346,6 +354,39 @@
   const blocked=plan(m,missing,records().pcs,records().npcs).find(r=>r.status!=='ready');
   if(blocked)throw Error(blocked.name+': '+blocked.reason+'. Review encounter staging.');
   return selected;
+ }
+ // Read-only optional battle positions. Existing scene marker layouts are never
+ // repurposed; the primary ribbon uses its previously reviewed map layout.
+ function optionalBattlePlan(m,index,keys){
+  const r=records(), group=index===2?'frost-fleas':index===5?'ribbons':'';
+  if(!group||!root.SHSeventhHero?.seven(r.pcs)||adventureRunnerMapId(index)!==m.id)throw Error('This optional encounter requires the reviewed seven-hero party and assigned map.');
+  const [id,asset]=ART[index===2?'tree':'maze'];
+  const w=m.wideSidesV1,shift=w?.originalCols===40&&w?.sideCols===10&&m.cols===60?10:!w&&m.cols===40?0:null;
+  if(m.id!==id||m.asset!==asset||shift===null||m.rows!==60||m.imageData||m.territoryV1||m.verticalJourneyV1||mapWorldArt(m))throw Error('Alternate artwork or changed grid: use manual combat placement.');
+  const scene=layouts(m).filter(l=>l?.scope==='encounter:'+adventureSceneId(index));
+  if(scene.length>1||scene.some(l=>!entriesValid(l.entries)||l.entries.some(e=>e.kind==='monster')))throw Error('A different or ambiguous saved scene encounter needs manual review.');
+  const legacy=layouts(m).filter(l=>l?.scope==='encounter:map');
+  if(index===5&&(legacy.length>1||legacy.some(l=>!entriesValid(l.entries))))throw Error('Saved ribbon layout is ambiguous; review it first.');
+  const rows=[];
+  for(const key of keys){
+   const def=OPTIONAL_ENCOUNTERS[key];
+   if(!Object.hasOwn(OPTIONAL_ENCOUNTERS,key)||def.group!==group||!eligibleEncounter(key,r.pcs))throw Error('Creature is not eligible for this optional encounter.');
+   const result=encounterExisting(m,{canonicalEncounter:key});if(result.error)throw Error(result.error);
+   if(result.token){const t=result.token,alias=encounterAlias(t.name);if(alias&&(alias.group!==group||(alias.key&&alias.key!==key)))throw Error('Existing creature identity conflicts with its token name.');
+    if(!Number.isInteger(t.x)||!Number.isInteger(t.y)||t.x<0||t.y<0||t.x>=mapCols(m)||t.y>=mapRows(m))throw Error('Existing token is outside the playable grid.');
+    rows.push({key,name:def.name,tokenId:t.id,x:t.x,y:t.y});continue;
+   }
+   let entry={id:'optional-launch:'+key,kind:'monster',name:def.name,canonicalEncounter:key,x:def.x+shift,y:def.y};
+   if(key==='ribbon'&&legacy.length){
+    const l=legacy[0],matches=l.entries.filter(e=>e.kind==='monster'&&e.canonicalEncounter===key);
+    if(l.applied||l.geometry!==signature(m)||matches.length!==1)throw Error('Saved ribbon placement was omitted, already placed or changed; review it manually.');
+    entry=matches[0];
+   }
+   rows.push({key,name:def.name,entry,x:entry.x,y:entry.y});
+  }
+  const missing=rows.filter(x=>x.entry).map(x=>x.entry),blocked=plan(m,missing,r.pcs,r.npcs).find(x=>x.status!=='ready');
+  if(blocked)throw Error(blocked.name+': '+blocked.reason+'. Review positions manually.');
+  return rows;
  }
  // Tactical placement must reuse a creature already staged by the scene plan.
  // Resolve only reviewed encounter aliases; never guess which unnumbered mite
@@ -992,6 +1033,6 @@
   if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close()}
   else if(e.key.startsWith('Arrow')&& !['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName))e.stopImmediatePropagation();
  },true);
- root.SHStaging={guidedReview,sceneMarkerVisible,mapReadinessControl,preparedPin,preparedPins,launchEnemyPlan,combatPlacementIssue,combatLinkIssue,runnerControl,runnerOpen,runnerClose,runnerChoose,runnerToggle,runnerEnemies,runnerSave,runnerApply,runnerEdit,open,close,setScope,switchLayer,switchEncounter,loadSuggested,loadNpcSuggested,loadEncounterSuggested,add,change,remove,rebase,saveLayout,apply,
+ root.SHStaging={guidedReview,sceneMarkerVisible,mapReadinessControl,preparedPin,preparedPins,launchEnemyPlan,optionalBattlePlan,combatPlacementIssue,combatLinkIssue,runnerControl,runnerOpen,runnerClose,runnerChoose,runnerToggle,runnerEnemies,runnerSave,runnerApply,runnerEdit,open,close,setScope,switchLayer,switchEncounter,loadSuggested,loadNpcSuggested,loadEncounterSuggested,add,change,remove,rebase,saveLayout,apply,
   control:()=>'<button class="btn secondary small" type="button" onclick="SHStaging.open()">Scene staging</button>'};
 })(window);
