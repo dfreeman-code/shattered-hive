@@ -11,7 +11,9 @@ const MONSTERS={
  'mite-1':{card:'mites',scene:3,id:'caper-encounter-mites'},
  'mite-2':{card:'mites',scene:3,id:'caper-encounter-mites'},
  guardian:{card:'guardian',scene:6,id:'caper-encounter-guardian'},
- ribbon:{card:'ribbons',scene:null}
+ ribbon:{card:'ribbons',scene:null},
+ 'ribbon-2':{card:'ribbon-seven',scene:5},
+ 'flea-1':{card:'frost-fleas',scene:2},'flea-2':{card:'frost-fleas',scene:2},'flea-3':{card:'frost-fleas',scene:2}
 };
 const fields=['readAloud','npcDialogue','checks','choices','encounters','clues','rewards','dmNotes','music'];
 const escText=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -135,7 +137,7 @@ function info(m,kind,id){
   return rows(n.name,[['Role',n.role],['Location',n.location],['Relationship',n.relationship],['Notes',n.notes],['DM secret',n.secret],['Shop',shop?.name],['Scene dialogue reference',dialogue]],actions);
  }
  if(t.kind==='monster'){
-  const key=t.canonicalEncounter,def=Object.hasOwn(MONSTERS,key)?MONSTERS[key]:null;
+  const key=t.canonicalEncounter,def=key==='ribbon'&&adventurePreviewIndex===5&&christmasOptionalBattleCard(5)?{card:'ribbon-seven',scene:5}:Object.hasOwn(MONSTERS,key)?MONSTERS[key]:null;
   const card=def?CHRISTMAS_COMBAT_RUN_CARDS.find(c=>c.id===def.card):null;
   const enc=def?.id?unique(db.encounters,def.id):null;
   const i=def?.scene,actions=[];

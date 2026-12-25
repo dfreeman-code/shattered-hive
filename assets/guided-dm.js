@@ -58,7 +58,7 @@ function openMap(launch=false){
  const data=root.SHStaging?.guidedReview?.();if(!data?.mapId){alert('No unique assigned or prepared map. Review placements first.');return}
  const ms=mapState(),m=ms.scenes.find(x=>x.id===data.mapId);
  if(!m)return;
- if(launch&&(christmasIntroSelection!==null||![3,6].includes(adventurePreviewIndex)||adventureRunnerMapId(adventurePreviewIndex)!==m.id))return;
+ if(launch&&(christmasIntroSelection!==null||!root.SHEncounterLaunch?.supports(adventurePreviewIndex)||adventureRunnerMapId(adventurePreviewIndex)!==m.id))return;
  // Use the normal DM map settings, but roll back if local save fails.
  const old={active:ms.active,viewMode:ms.viewMode,selected:ms.selected};ms.active=m.id;ms.viewMode='dm';ms.selected=null;
  if(save()===false){Object.assign(ms,old);return}
@@ -71,7 +71,7 @@ function pageView(){
  if(!s)return '<div class="card">Scene unavailable. '+button('Return to Adventure Runner','SHGuided.exit()')+'</div>';
  const sceneKey=s.kind+':'+s.key;if(sceneKey!==last){last=sceneKey;cue='readAloud'}
  const fields=s.item?christmasIntroDraft(s.item):adventureRunnerScene(s.key);
- const data=root.SHStaging?.guidedReview?.(),battle=s.kind==='scene'&&[3,6].includes(s.key);
+ const data=root.SHStaging?.guidedReview?.(),battle=s.kind==='scene'&&root.SHEncounterLaunch?.supports(s.key);
  const tracker=combatState(),occupied=tracker.active||tracker.participants.length>0;
  const prep=data?.mapId?'<p class="guided-map-name">'+esc(data.name)+(data.optional?' · optional map':'')+'</p><p data-guided-readiness class="muted">'+data.placed+' placed · '+data.unplaced+' saved positions not placed · '+data.review+' review items</p>':'<p class="muted">'+esc(data?.message||'Map readiness unavailable')+'</p>';
  const tabs=Object.entries(cues).map(([k,label])=>'<button type="button" class="ar-tab" data-guided-cue="'+k+'" aria-pressed="'+(cue===k)+'" onclick="SHGuided.select(\''+k+'\')">'+esc(label)+'</button>').join('');
