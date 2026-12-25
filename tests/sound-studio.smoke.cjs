@@ -43,6 +43,8 @@ function silentWav(){
    assert.ok(await panel.evaluate(e=>e.getBoundingClientRect().width<=innerWidth));
    const status=panel.locator('#sh-sound-status');
    const form=panel.locator('#sh-sound-import');
+   assert.equal(await form.isVisible(),false,'Audio import starts collapsed; mixer stays primary');
+   await panel.getByText('Add audio files',{exact:true}).click();
    await page.waitForFunction(()=>document.querySelector('#sh-sound-storage').textContent.includes('library loaded'));
    async function add(name,channel,buffer=silentWav()){
      await form.locator('[name=audioFiles]').setInputFiles({name,mimeType:'audio/wav',buffer});
@@ -219,6 +221,7 @@ function silentWav(){
   await page.locator('#sh-sound-launch').click();
   await page.waitForFunction(()=>document.querySelector('#sh-sound-storage').textContent.includes('storage unavailable'));
   const form=page.locator('#sh-sound-import');
+  await page.locator('#sh-sound-studio').getByText('Add audio files',{exact:true}).click();
   await form.locator('[name=audioFiles]').setInputFiles({name:'fallback.wav',mimeType:'audio/wav',buffer:silentWav()});
   await form.locator('[name=permission]').fill('Synthetic');
   await form.locator('[name=authorized]').check();
