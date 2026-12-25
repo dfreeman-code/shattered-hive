@@ -72,6 +72,30 @@ function cardSections(card){
  return card?[['Encounter',card.title],['When it happens',card.trigger],['Stats / checks',card.units],['Alternatives',card.alternatives],['Scaling',card.scaling],['Outcome guidance',card.outcomes]]:[];
 }
 function info(m,kind,id){
+ if(kind==='prepared'){
+  const pin=root.SHStaging?.preparedPin(m,id);if(!pin)return null;
+  const e=pin.entry,actions=[{label:'Review & place scene',run:()=>root.SHStaging.runnerOpen()}];
+  const section=[['Status','Prepared position only — not yet placed.'],['Grid',(e.x+1)+', '+(e.y+1)],['Condition',pin.condition]];
+  if(e.kind==='marker'){
+   const i=e.scriptScene,field=e.scriptField,linked=validScene(i)&&fields.includes(field);
+   section.push(['DM notes',e.notes],['Current script reference',linked?adventureRunnerScene(i)[field]:'']);
+   if(linked)actions.push(openScene(i,field),...recordActionsForScene(i));
+   const launch=e.type==='E'&&root.SHEncounterLaunch?.action(m,i);if(launch)actions.push(launch);
+  }else if(e.kind==='monster'){
+   const def=Object.hasOwn(MONSTERS,e.canonicalEncounter)?MONSTERS[e.canonicalEncounter]:null;
+   const card=def&&CHRISTMAS_COMBAT_RUN_CARDS.find(c=>c.id===def.card),enc=def?.id&&unique(db.encounters,def.id);
+   section.push(...cardSections(card),['Encounter notes',enc?.notes]);
+   if(enc)actions.push(encounterAction(enc));
+   const launch=def&&root.SHEncounterLaunch?.action(m,def.scene);if(launch)actions.push(launch);
+   if(validScene(def?.scene))actions.push(openScene(def.scene,'encounters'));
+  }else if(e.kind==='npc'){
+   const n=activeNpc(e.ref),shop=n&&shopFor(n);
+   if(n){section.push(['Role',n.role],['Notes',n.notes]);actions.push(npcAction(n));if(shop)actions.push(shopAction(shop));}
+   const i=adventurePreviewIndex;
+   if(christmasIntroSelection===null&&validScene(i)){section.push(['Current dialogue',adventureRunnerScene(i).npcDialogue]);actions.push(openScene(i,'npcDialogue'))}
+  }
+  return rows(pin.name,section,actions);
+ }
  if(kind==='activity'){
   const g=games(m).find(x=>x.id===id);if(!g)return null;
   const n=activeNpc(g.npc),actions=[openScene(0,g.id==='honeycake'?'npcDialogue':'checks')];
@@ -140,13 +164,14 @@ function eligible(){
 }
 function descriptor(el){
  if(!el||!el.isConnected)return null;
+ if(el.dataset.mapPrepared)return ['prepared',el.dataset.mapPrepared];
  if(el.dataset.mapActivity)return ['activity',el.dataset.mapActivity];
  if(el.dataset.dmMarker)return ['marker',el.dataset.dmMarker];
  if(el.dataset.token)return ['token',el.dataset.token];
  if(el.dataset.mapSelectedInteraction)return ['token',el.dataset.mapSelectedInteraction];
  return null;
 }
-const target=e=>e.target?.closest?.('[data-map-activity],#map-board [data-dm-marker],#map-board [data-token],[data-map-selected-interaction]');
+const target=e=>e.target?.closest?.('[data-map-prepared],[data-map-activity],#map-board [data-dm-marker],#map-board [data-token],[data-map-selected-interaction]');
 function node(tag,cls,value){const e=document.createElement(tag);if(cls)e.className=cls;if(value!==undefined)e.textContent=value;return e}
 function position(){
  if(!popup||!anchor?.isConnected||!eligible()){close();return}
@@ -199,14 +224,14 @@ document.addEventListener('focusout',e=>{
 });
 document.addEventListener('click',e=>{
  const el=target(e);
- if(el&&(el.dataset.mapActivity||el.dataset.mapSelectedInteraction)){
+ if(el&&(el.dataset.mapPrepared||el.dataset.mapActivity||el.dataset.mapSelectedInteraction)){
   if(!eligible())return;
   e.preventDefault();e.stopImmediatePropagation();open(el,true,e.detail===0);return
  }
  if(popup&&!popup.contains(e.target)&&el!==anchor)close();
 },true);
 document.addEventListener('pointerdown',e=>{
- if(popup&&!popup.contains(e.target)&&!target(e)?.dataset.mapActivity&&!target(e)?.dataset.mapSelectedInteraction)close();
+ if(popup&&!popup.contains(e.target)&&!target(e)?.dataset.mapPrepared&&!target(e)?.dataset.mapActivity&&!target(e)?.dataset.mapSelectedInteraction)close();
 },true);
 document.addEventListener('keydown',e=>{
  if(popup&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close();return}
