@@ -765,7 +765,7 @@
   const ctx=runnerContext();if(!ctx)return '';
   const m=runnerMap(ctx.assigned);
   const status=ctx.assigned?m?m.name:'Assigned map unavailable':ctx.optional?'Narrative scene · map optional':'No map assigned';
-  return '<div class="runner-staging-control"><button type="button" class="btn secondary" onclick="SHStaging.runnerOpen()">'+esc(label)+'</button><small class="muted">'+esc(status)+'</small></div>';
+  return '<div class="runner-staging-control"><button type="button" class="btn secondary" onclick="SHStaging.runnerOpen()">'+esc(label)+'</button>'+batchControl()+'<small class="muted">'+esc(status)+'</small></div>';
  }
  function runnerLayer(m,ctx,def,includeEnemies){
   const scope=def.prefix+(def.mapDefault?'map':ctx.scope),r=records();
@@ -919,7 +919,7 @@
   }
  }
  function runnerOpen(preselected=''){
-  if((page!=='runner'&&!dm())||editor||runner)return;
+  if((page!=='runner'&&!dm())||editor||runner||batch)return;
   if(page==='runner'&&adventureRunnerPreserveStatus()==='failed'){alert('The current script draft could not be saved. Resolve storage before staging.');return}
   const ctx=runnerContext();if(!ctx)return;
   const d=document.createElement('dialog');d.id='runner-staging-dialog';d.className='map-staging-dialog runner-staging-dialog';d.setAttribute('aria-labelledby','runner-staging-title');
@@ -1026,6 +1026,134 @@
    '<div class="staging-actions"><button type="button" class="btn secondary" onclick="SHStaging.runnerSave()" '+(!model.unsaved.length||model.blocked?'disabled':'')+'>Save selected layouts</button><button type="button" class="btn" onclick="SHStaging.runnerApply()" '+(!model.chosen.length||model.unsaved.length||model.blocked||model.combat?'disabled':'')+'>Confirm selected placement</button></div>';
  }
 
+ // Pre-session bulk preparation for the seventh hero only. The same reviewed
+ // recipes and map collision rules are used by individual scene staging.
+ let batch=null;
+ function batchControl(){
+  return page==='runner'&&root.SHSeventhHero?.active(records().pcs)?
+   '<button type="button" class="btn secondary" onclick="SHStaging.batchOpen()">Prepare Etheria’s maps</button>':'';
+ }
+ function batchTargets(pc){
+  // The gathering is the default first party placement on Home Hive. The solo
+  // is narrative-first; its optional layout is saved independently.
+  function intro(scope,title){
+   const prepared=runnerMaps().filter(m=>layouts(m).some(l=>l?.scope===scope||l?.scope==='etheria:'+scope));
+   return {scope:scope==='intro:gathering'?'etheria:'+scope:scope,base:scope,title,mapId:prepared.length===1?prepared[0].id:prepared.length===0?ART.home[0]:'',error:prepared.length>1?'Multiple prepared maps; choose manually.':''};
+  }
+  return [intro('intro:gathering','The Seven Heroes Gather'),intro('intro:hero:'+pc.id,'Etheria — The Lantern That Would Not Fade'),
+   ...ADVENTURE_ONE_SCENES.map((title,i)=>{const scope=adventureSceneId(i),id=adventureRunnerMapId(i)||(!i&&!adventureRunnerHasMapOverride(i)?ART.home[0]:'');return {scope:'etheria:'+scope,base:scope,title:'Scene '+(i+1)+' — '+title,mapId:id,error:id?'':'No map assigned; narrative choice preserved.'}})];
+ }
+ function batchModel(){
+  const r=records(),pc=canonicalRecord(r.pcs,6);
+  if(!pc||root.SHSeventhHero?.active(r.pcs)!==pc)throw Error('Finish and review Etheria’s Mothkin Cleric character sheet first.');
+  const groups=new Map(),skipped=[];
+  for(const target of batchTargets(pc)){
+   const m=runnerMap(target.mapId);
+   if(target.error||!m){skipped.push({...target,reason:target.error||'Assigned map unavailable or ambiguous.'});continue}
+   if(!groups.has(m.id))groups.set(m.id,{id:m.id,name:m.name,rows:[],image:'',token:null,existing:null,issue:''});
+   const g=groups.get(m.id),scope=target.scope;
+   const row={...target,status:'review',reason:'',entry:null,saved:false,locked:false};g.rows.push(row);
+   // A solo saved layout can be user-authored; never replace any prior layout.
+   const matches=layouts(m).filter(l=>l?.scope===scope);
+   const recipe=canonicalRecipe(m,scope,r.pcs);
+   if(!recipe||recipe.error){row.reason=recipe?.error||'No reviewed start for this map.';continue}
+   g.image=recipe.image;
+   if(matches.length>1){row.reason='Multiple saved layouts; protected.';continue}
+   const old=matches[0];
+   if(old){row.saved=true;row.locked=old.applied===true;
+    if(old.geometry!==signature(m)||!entriesValid(old.entries)||old.entries.length!==1||old.entries[0].kind!=='pc'||old.entries[0].ref!==pc.id){row.reason='Existing layout requires individual review; protected.';continue}
+   }
+   const entry=old?copy(old.entries[0]):{id:'batch-preview:'+scope,...recipe.entries[0]};
+   if(!entry||entry.kind!=='pc'||entry.ref!==pc.id){row.reason='No unique Etheria start; protected.';continue}
+   // Check the intended tile even if Etheria already has a token elsewhere.
+   // Do not treat another hero, future planned scene NPC, hazard creature or
+   // fog wall as a safe new start.
+   const without={...m,tokens:(m.tokens||[]).filter(t=>!(t.kind==='pc'&&t.ref===pc.id))};
+   const p=plan(without,[{...entry,canonicalHero:6}],r.pcs,r.npcs)[0];
+   const other=layouts(m).filter(l=>l.scope!==scope&&[target.base,'npc:'+target.base,'encounter:'+target.base,'map','npc:map','encounter:map'].includes(l.scope)&&entriesValid(l.entries))
+    .some(l=>l.entries.some(e=>e.kind!=='marker'&&!(e.kind==='pc'&&e.ref===pc.id)&&e.x===entry.x&&e.y===entry.y));
+   if(p.status!=='ready'||other){row.reason=other?'Square reserved by another prepared entry.':p.reason;continue}
+   row.entry=entry;row.status=old?'saved':'ready';row.reason=old?'Saved layout preserved.':'New reviewed layout.';
+  }
+  for(const g of groups.values()){
+   const m=runnerMap(g.id),tokens=(m.tokens||[]).filter(t=>t.kind==='pc'&&(t.ref===pc.id||heroKey(t.name)===heroKey(pc.name)));
+   if(tokens.length===1&&tokens[0].ref===pc.id){g.existing={id:tokens[0].id,x:tokens[0].x,y:tokens[0].y};continue}
+   if(tokens.length){g.issue='Ambiguous existing Etheria token; no new token or layout will be added here.';continue}
+   if(g.rows.some(row=>row.locked)){g.issue='A previously placed layout has no matching token; review manually, no replacement.';continue}
+   const first=g.rows.find(row=>row.entry&&['ready','saved'].includes(row.status));
+   if(first)g.token={scope:first.scope,x:first.entry.x,y:first.entry.y};
+  }
+  return {pcId:pc.id,groups:[...groups.values()],skipped};
+ }
+ function batchKey(){
+  return JSON.stringify([page,db.maps,db.pcs,db.christmasSceneMaps,db.combat?.active,db.combat?.participants]);
+ }
+ function batchClose(){
+  if(!batch)return;
+  const d=batch.dialog;batch=null;d.close();d.remove();
+ }
+ function batchMessage(msg){const el=batch?.dialog.querySelector('#etheria-batch-message');if(el)el.textContent=msg}
+ function batchOpen(){
+  if(page!=='runner'||runner||editor||batch)return;
+  if(adventureRunnerPreserveStatus()==='failed'){alert('The current draft could not be saved. Resolve storage first.');return}
+  if(db.combat?.active||db.combat?.participants?.length){alert('Finish or clear the prepared combat before bulk map preparation.');return}
+  try{
+   const model=batchModel(),d=document.createElement('dialog');d.id='etheria-batch-dialog';d.className='map-staging-dialog runner-staging-dialog';d.setAttribute('aria-labelledby','etheria-batch-title');
+   d.addEventListener('cancel',e=>{e.preventDefault();batchClose()});(document.fullscreenElement||document.body).append(d);
+   batch={dialog:d,model,modelKey:JSON.stringify(model),key:batchKey()};
+   const eligible=g=>!g.issue&&(g.token||g.rows.some(r=>r.status==='ready'));
+   const position=(m,x,y,n=1)=>'left:'+((x+n/2)/mapCols(m)*100)+'%;top:'+((y+n/2)/mapRows(m)*100)+'%;width:'+(n/mapCols(m)*100)+'%;height:'+(n/mapRows(m)*100)+'%';
+   const panels=model.groups.map((g,i)=>{
+    const m=runnerMap(g.id),can=eligible(g),rows=g.rows;
+    const dots=rows.map((r,j)=>r.entry?'<span class="staging-dot ready" title="'+esc(r.title)+'" style="'+position(m,r.entry.x,r.entry.y)+'">'+(j+1)+'</span>':'').join('');
+    return '<section class="runner-staging-layer" data-etheria-map="'+i+'"><div class="staging-header"><label class="staging-check"><input type="checkbox" data-batch-map="'+i+'" '+(can?'checked':'disabled')+'> <b>'+esc(g.name)+'</b></label><small>'+esc(g.existing?'Existing token stays in place':g.token?'One missing token to add':'No automatic token placement')+'</small></div>'+
+     (g.issue?'<p class="staging-note">'+esc(g.issue)+'</p>':'')+
+     (g.image?'<div class="staging-workspace"><div style="position:relative;width:min(100%,520px);aspect-ratio:'+mapCols(m)+'/'+mapRows(m)+';--staging-cols:'+mapCols(m)+';--staging-rows:'+mapRows(m)+';overflow:hidden;background:#e9e6d9"><div class="map-backdrop">'+mapCustomBackground(m,'dm')+'</div><div class="staging-grid-lines"></div>'+ (m.tokens||[]).map(t=>'<span class="staging-existing" title="'+esc(tokenLabel(t))+'" style="'+position(m,t.x,t.y,mapFootprint(t,m))+'"></span>').join('')+dots+'</div><div><ol>'+rows.map(r=>'<li>'+esc(r.title)+' — '+esc(r.entry?'('+String(r.entry.x+1)+', '+String(r.entry.y+1)+') · '+r.reason:r.reason)+'</li>').join('')+'</ol></div></div>':'<ul>'+rows.map(r=>'<li>'+esc(r.title+' — '+r.reason)+'</li>').join('')+'</ul>')+'</section>';
+   }).join('');
+   d.innerHTML='<div class="staging-header"><div><h2 id="etheria-batch-title">Prepare Etheria’s maps</h2><p>Pre-session · DM only</p></div><button class="btn secondary" type="button" onclick="SHStaging.batchClose()">Close</button></div>'+
+    '<p>Review each selected map. Save missing scene layouts and add at most one Etheria token per map at its first reviewed start. Existing tokens, fog, map assignments, layouts and campaign progress stay unchanged. Narrative-only scenes remain optional; repeated scenes never move her automatically.</p>'+
+    panels+(model.skipped.length?'<section class="staging-note"><b>Manual review / narrative only</b><ul>'+model.skipped.map(r=>'<li>'+esc(r.title+' — '+r.reason)+'</li>').join('')+'</ul></section>':'')+
+    '<label class="staging-check"><input type="checkbox" id="etheria-batch-reviewed"> I reviewed the selected maps and clear starting squares.</label><p id="etheria-batch-message" role="status"></p><div class="staging-actions"><button type="button" class="btn" onclick="SHStaging.batchApply()" '+(model.groups.some(eligible)?'':'disabled')+'>Confirm Etheria’s map preparation</button></div>';
+   d.showModal();
+  }catch(e){batchClose();alert(e.message)}
+ }
+ function batchApply(){
+  let before=[];
+  try{
+   if(!batch||page!=='runner'||batch.key!==batchKey()||batch.modelKey!==JSON.stringify(batchModel()))throw Error('Map, roster or scene assignments changed. Close and reopen preparation.');
+   if(db.combat?.active||db.combat?.participants?.length)throw Error('Finish or clear prepared combat first.');
+   if(!batch.dialog.querySelector('#etheria-batch-reviewed').checked)throw Error('Review the selected artwork and confirm the review first.');
+   const picks=batch.model.groups.filter((g,i)=>{const el=batch.dialog.querySelector('[data-batch-map="'+i+'"]');return el?.checked&&!el.disabled&&!g.issue});
+   if(!picks.length)throw Error('Select at least one eligible map.');
+   for(const g of picks){
+    const i=batch.model.groups.indexOf(g),img=batch.dialog.querySelector('[data-etheria-map="'+i+'"] .map-custom-image');
+    if(!img||!img.complete||img.naturalWidth!==1024||img.naturalHeight!==1536||img.getAttribute('src')!==g.image)throw Error('Approved artwork is not ready for '+g.name+'. Wait or deselect it.');
+   }
+   const count=picks.reduce((n,g)=>n+g.rows.filter(r=>r.status==='ready').length,0),tokens=picks.filter(g=>g.token).length;
+   if(!count&&!tokens)throw Error('No new preparation is required.');
+   if(!confirm('Save '+count+' Etheria scene layout(s) and add '+tokens+' missing Etheria token(s) on the selected maps? Existing data and tokens will remain unchanged.'))return;
+   if(batch.key!==batchKey()||batch.modelKey!==JSON.stringify(batchModel()))throw Error('Preparation changed after review. Reopen and review.');
+   // One normal campaign save, with complete field rollback if it fails.
+   for(const g of picks){
+    const m=runnerMap(g.id),rows=g.rows.filter(r=>r.status==='ready');
+    before.push({m,hasLayout:Object.hasOwn(m,KEY),layout:m[KEY],tokens:m.tokens});
+    const next=rows.map(row=>({scope:row.scope,geometry:signature(m),entries:[{...row.entry,id:uid()}],applied:false}));
+    if(next.length)m[KEY]=[...layouts(m),...next];
+    if(g.token){
+     const l=next.find(l=>l.scope===g.token.scope)||saved(m,g.token.scope),e=l.entries[0];
+     m.tokens=[...m.tokens,{id:uid(),kind:'pc',ref:batch.model.pcId,name:'Etheria',x:e.x,y:e.y,hp:'',condition:'',stagingEntryId:e.id}];
+     // Keep previously saved layouts byte-for-byte unchanged.
+     if(next.includes(l))l.applied=true;
+    }
+   }
+   if(!save())throw Error('Browser save failed. No map preparation was committed.');
+   before=[];batchClose();render();toast('Etheria: '+count+' layouts saved, '+tokens+' missing map tokens placed. Review skipped maps separately.');
+  }catch(e){
+   for(const b of before){if(b.hasLayout)b.m[KEY]=b.layout;else delete b.m[KEY];b.m.tokens=b.tokens}
+   batchMessage(e.message);
+  }
+ }
+
  // Prevent the pre-existing map arrow-key handler / fullscreen Esc from acting
  // while the modal is being edited, even if the focused element is a button.
  document.addEventListener('keydown',e=>{
@@ -1033,6 +1161,6 @@
   if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close()}
   else if(e.key.startsWith('Arrow')&& !['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName))e.stopImmediatePropagation();
  },true);
- root.SHStaging={guidedReview,sceneMarkerVisible,mapReadinessControl,preparedPin,preparedPins,launchEnemyPlan,optionalBattlePlan,combatPlacementIssue,combatLinkIssue,runnerControl,runnerOpen,runnerClose,runnerChoose,runnerToggle,runnerEnemies,runnerSave,runnerApply,runnerEdit,open,close,setScope,switchLayer,switchEncounter,loadSuggested,loadNpcSuggested,loadEncounterSuggested,add,change,remove,rebase,saveLayout,apply,
+ root.SHStaging={batchControl,batchOpen,batchClose,batchApply,guidedReview,sceneMarkerVisible,mapReadinessControl,preparedPin,preparedPins,launchEnemyPlan,optionalBattlePlan,combatPlacementIssue,combatLinkIssue,runnerControl,runnerOpen,runnerClose,runnerChoose,runnerToggle,runnerEnemies,runnerSave,runnerApply,runnerEdit,open,close,setScope,switchLayer,switchEncounter,loadSuggested,loadNpcSuggested,loadEncounterSuggested,add,change,remove,rebase,saveLayout,apply,
   control:()=>'<button class="btn secondary small" type="button" onclick="SHStaging.open()">Scene staging</button>'};
 })(window);
