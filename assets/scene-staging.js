@@ -256,6 +256,50 @@
   }
   return matches.length>1?{error:'Multiple existing tokens match this creature; review before staging'}:{token:matches[0]};
  }
+ // Read-only bridge for the encounter launcher. Respect exact live identities,
+ // saved layout decisions and reviewed artwork coordinates; never move a token.
+ function launchEnemyPlan(m,index,keys){
+  const scene=adventureSceneId(index),scope='encounter:'+scene;
+  const layer=layouts(m).filter(l=>l?.scope===scope);
+  if(layer.length>1)throw Error('Multiple saved encounter layouts. Review scene staging first.');
+  const savedLayer=layer[0],recipe=encounterRecipe(m,scope,records().pcs);
+  const selected=[];
+  for(const key of keys){
+   const def=OPTIONAL_ENCOUNTERS[key];
+   if(!Object.hasOwn(OPTIONAL_ENCOUNTERS,key)||!def||!['mites','guardian'].includes(def.group)||!eligibleEncounter(key,records().pcs))
+    throw Error('This creature or party size is not eligible for the reviewed encounter.');
+   const result=encounterExisting(m,{canonicalEncounter:key});
+   if(result.error)throw Error(result.error);
+   if(result.token){
+    const t=result.token;
+    // A canonical ID with a contradictory reviewed alias is not safe to auto-link.
+    const alias=encounterAlias(t.name);
+    if(alias&&(alias.group!==def.group||(alias.key&&alias.key!==key)))throw Error('Existing creature identity conflicts with its token name.');
+    if(!Number.isInteger(t.x)||!Number.isInteger(t.y)||t.x<0||t.y<0||t.x>=mapCols(m)||t.y>=mapRows(m))
+     throw Error('Existing creature is outside the playable grid. Review its position first.');
+    selected.push({key,name:def.name,tokenId:t.id,x:t.x,y:t.y});continue;
+   }
+   let entry;
+   if(savedLayer){
+    // Do not recreate an intentionally omitted or deleted creature, or
+    // reinterpret coordinates after the saved map geometry changed.
+    if(savedLayer.applied||savedLayer.geometry!==signature(m)||!entriesValid(savedLayer.entries))
+     throw Error('Saved encounter layout is placed or needs review. Add the missing creature manually.');
+    const matches=savedLayer.entries.filter(e=>e.kind==='monster'&&e.canonicalEncounter===key);
+    if(matches.length!==1)throw Error('Missing creature was not uniquely selected in the saved layout. Review encounter staging.');
+    entry=matches[0];
+   }else{
+    const approved=recipe?.monsters?.find(e=>e.canonicalEncounter===key);
+    if(recipe?.error||!approved)throw Error('No reviewed starting position for this creature on this map. Stage it manually.');
+    entry={...approved,id:'launch:'+key};
+   }
+   selected.push({key,name:def.name,entry,x:entry.x,y:entry.y});
+  }
+  const missing=selected.filter(r=>r.entry).map(r=>r.entry);
+  const blocked=plan(m,missing,records().pcs,records().npcs).find(r=>r.status!=='ready');
+  if(blocked)throw Error(blocked.name+': '+blocked.reason+'. Review encounter staging.');
+  return selected;
+ }
  // Tactical placement must reuse a creature already staged by the scene plan.
  // Resolve only reviewed encounter aliases; never guess which unnumbered mite
  // belongs to a combatant, auto-link, reveal, move, or delete any token.
@@ -818,6 +862,6 @@
   if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close()}
   else if(e.key.startsWith('Arrow')&& !['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName))e.stopImmediatePropagation();
  },true);
- root.SHStaging={combatPlacementIssue,combatLinkIssue,runnerControl,runnerOpen,runnerClose,runnerChoose,runnerToggle,runnerEnemies,runnerSave,runnerApply,runnerEdit,open,close,setScope,switchLayer,switchEncounter,loadSuggested,loadNpcSuggested,loadEncounterSuggested,add,change,remove,rebase,saveLayout,apply,
+ root.SHStaging={launchEnemyPlan,combatPlacementIssue,combatLinkIssue,runnerControl,runnerOpen,runnerClose,runnerChoose,runnerToggle,runnerEnemies,runnerSave,runnerApply,runnerEdit,open,close,setScope,switchLayer,switchEncounter,loadSuggested,loadNpcSuggested,loadEncounterSuggested,add,change,remove,rebase,saveLayout,apply,
   control:()=>'<button class="btn secondary small" type="button" onclick="SHStaging.open()">Scene staging</button>'};
 })(window);
