@@ -752,7 +752,7 @@
  // Never emit a pin for a locked/deleted entry, stale geometry or other scene.
  function readiness(m){
   if(!dm()||currentMap()!==m)return null;
-  return sceneReadiness(m,runnerContext());
+  try{return sceneReadiness(m,runnerContext())}catch(_){return {pins:[],placed:0,unplaced:0,review:1}}
  }
  function sceneReadiness(m,ctx){
   try{
@@ -779,17 +779,19 @@
  // Guided view projects the existing readiness model; never assigns or places a map.
  function guidedReview(){
   if(page!=='runner')return null;
+  try{
   const ctx=runnerContext();if(!ctx)return null;
   let m=runnerMap(ctx.assigned);
   if(!ctx.assigned&&ctx.optional){
    const possible=runnerOptions(ctx).map(runnerMap).filter(Boolean);
-   const prepared=possible.filter(m=>layouts(m).some(l=>[ctx.scope,'npc:'+ctx.scope,'encounter:'+ctx.scope].includes(l.scope)));
+   const prepared=possible.filter(m=>layouts(m).some(l=>[ctx.scope,'npc:'+ctx.scope,'encounter:'+ctx.scope].includes(l?.scope)));
    if(prepared.length===1)m=prepared[0];
    else if(prepared.length===0)m=possible.find(m=>m.id===ctx.suggested);
   }
   if(!m)return {message:ctx.assigned?'Assigned map unavailable':ctx.optional?'Optional map — choose in placement review':'No map assigned'};
   const r=sceneReadiness(m,ctx);
   return {mapId:m.id,name:m.name,optional:!ctx.assigned,placed:r.placed,unplaced:r.unplaced,review:r.review};
+  }catch(_){return {message:'Saved staging requires review; no data changed'}}
  }
  function mapReadinessControl(m){
   const r=readiness(m);if(!r)return '';
