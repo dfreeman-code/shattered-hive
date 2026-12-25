@@ -150,7 +150,7 @@ async function ready(){for(let i=0;i<60;i++){try{await new Promise((ok,no)=>http
    assert.match(await launch.locator('[data-launch-plan]').innerText(),new RegExp('HP '+enemyHP+'/'+enemyHP));
    const before=await page.evaluate(()=>JSON.stringify(db));
    await launch.getByRole('button',{name:'Continue without combat'}).click();assert.equal(await page.evaluate(()=>JSON.stringify(db)),before);
-   await page.getByRole('button',{name:'Prepare encounter',exact:true}).click();await launch.waitFor();
+   await page.getByRole('button',{name:/Prepare encounter/}).first().click();await launch.waitFor();
    await launch.locator('[data-launch-reveal]').uncheck();await launch.locator('[data-launch-tv]').check();await launch.locator('[data-launch-confirm]').check();await launch.locator('[data-launch-stage]').click();
    const staged=await page.evaluate(()=>({c:clone(db.combat),m:clone(currentMap()),packet:livePlayerSnapshot()}));assert.equal(staged.c.active,false);assert.equal(staged.c.participants.length,7+enemyCount);assert.equal(staged.c.participants.filter(x=>x.pcId).length,7);assert(staged.c.participants.every(x=>x.init===0));assert.equal(staged.packet.initiative,null);assert.equal(staged.packet.party.length,7);assert(staged.m.tokens.filter(x=>x.kind==='monster'&&staged.c.participants.some(p=>p.id===x.combatantId)).every(x=>x.showToPlayers===false));
    assert.match(await page.locator('#app').innerText(),/review and add the active PCs/);
