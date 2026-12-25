@@ -8,11 +8,11 @@ async function ready(){for(let i=0;i<60;i++){try{await new Promise((ok,no)=>http
  try{
   await ready();browser=await chromium.launch({headless:true,args:['--no-sandbox']});
   const context=await browser.newContext({viewport:{width:1920,height:1080}});
-  const mapScriptRequests=[];
+  const mapScriptRequests=[],spotifyRequests=[];
   await context.route('**/*',r=>{
    const url=new URL(r.request().url());
-   if(!r.request().url().startsWith(BASE))return r.abort();
-   if(['/assets/scene-staging.js','/assets/guided-dm.js'].includes(url.pathname)){
+   if(!r.request().url().startsWith(BASE)){if(url.hostname==='open.spotify.com')spotifyRequests.push(url.href);return r.abort();}
+   if(['/assets/scene-staging.js','/assets/guided-dm.js','/assets/sound-studio.js'].includes(url.pathname)){
     mapScriptRequests.push(url.pathname+url.search);
     // Simulate an earlier unversioned cache entry. The new URL must bypass it.
     if(!url.searchParams.get('v'))return r.fulfill({status:200,contentType:'application/javascript',body:'/* stale unversioned cached asset */'});
@@ -21,15 +21,25 @@ async function ready(){for(let i=0;i<60;i++){try{await new Promise((ok,no)=>http
   });
   const page=await context.newPage(),errors=[];let accept=true;page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.type()==='alert'||accept?d.accept():d.dismiss());
   await page.goto(BASE,{waitUntil:'domcontentloaded'});
-  assert.deepEqual(mapScriptRequests.sort(),['/assets/guided-dm.js?v=26bfb6f','/assets/scene-staging.js?v=26bfb6f']);
+  assert.deepEqual(mapScriptRequests.sort(),['/assets/guided-dm.js?v=26bfb6f','/assets/scene-staging.js?v=26bfb6f','/assets/sound-studio.js?v=ef65482']);
   assert.equal(await page.evaluate(()=>typeof SHStaging.batchControl==='function'&&typeof SHGuided.page==='function'),true);
-  console.log('PASS versioned map and guided DM scripts bypass simulated old unversioned cache');
+  console.log('PASS versioned map, guided DM and sound scripts bypass simulated old unversioned cache');
 
   await page.evaluate(()=>{
    db.pcs=[['Vismund Cygnus','Spiderkin','Wizard'],['David','Mantisborn','Rogue'],['Snoop Bugg','Spiderkin','Warlock'],['Dr. Newton Sparknic','Firefly Folk','Ranger'],['Mister Potts','Beetlekin','Paladin'],['Jawshua Red Hawk','Antfolk','Fighter']].map(([name,species,cls],i)=>({id:'qa-'+i,name,species,class:cls,status:'Active',level:1,hp:10,maxHp:10,ac:12,notes:'QA original '+i}));
    db.sheets=Object.fromEntries(db.pcs.map(p=>[p.id,{...defaultSheet(p),notes:'QA private sheet '+p.id}]));
    db.evergardenCommerce={version:1,purses:db.pcs.map((p,j)=>({id:p.id,seeds:1000+j,items:[]})),stock:[],relationships:[],log:[]};
    db.npcs=clone(VESPER_STORY_STARTERS.npcs);db.encounters=clone(CHRISTMAS_PREP_ENCOUNTERS);
+   // Only synthetic music records; the valid-looking URL is never opened.
+   db.music=[...clone(MUSIC_STARTER),...clone(CHRISTMAS_PREP_MUSIC),
+    {id:'qa-etheria-spotify',name:'QA Etheria saved playlist',category:'General',target:'Etheria',track:'',artist:'',url:'https://open.spotify.com/playlist/QAETHERIA'},
+    {id:'qa-etheria-duplicate',name:'QA duplicate playlist',category:'General',target:'Solo introduction — Etheria',track:'',artist:'',url:'https://open.spotify.com/playlist/QAETHERIA'},
+    {id:'qa-forbidden-url',name:'QA unsafe link',category:'General',target:'Etheria',track:'',artist:'',url:'javascript:alert(1)'},
+    {id:'qa-unrelated-music',name:'QA unrelated cue',category:'General',target:'Unrelated location',track:'other fantasy music',artist:'',url:''},
+    {id:'qa-archived-footprint',name:'QA archived footprint cue',category:'Location',target:'The Giant’s Footprint',track:'archived music',artist:'',url:''}
+   ];
+   db.storyArchives=[...(db.storyArchives||[]),{id:'qa-music-archive',title:'QA archived location',records:{locations:[{id:'qa-old-footprint',name:'The Giant’s Footprint'}]}}];
+
    db.combat={name:'QA',active:false,round:1,turn:0,participants:[],history:[]};
    const ms=mapState(),home=mapApprovedHomeHivePreset(),roots=mapTopDownFrostedRootsPreset(),market=mapTopDownMushroomPreset(),tree=mapTopDownChristmasTreePreset(),berry=mapTopDownFrozenBerryPreset(),doors=mapTopDownThreeGlassDoorsPreset(),maze=mapTopDownGiftPileMazePreset(),shrine=mapTopDownStarlightRootShrinePreset();
    ms.scenes=[home,roots,market,tree,berry,doors,maze,shrine];ms.active=home.id;ms.viewMode='dm';ms.fogTool='off';ms.selected=null;
@@ -106,6 +116,24 @@ async function ready(){for(let i=0;i<60;i++){try{await new Promise((ok,no)=>http
     await page.locator('[data-guided-cue="'+key+'"]').click();const part=page.locator('[data-guided-panel="'+key+'"]');assert(await part.isVisible());assert.equal(await part.locator('.guided-script').textContent(),expected[key]);
    }
    assert.equal(await page.locator('[data-sh-scene-sound]').count(),1,'Missing audio cue slot '+i);
+   const spotify=page.locator('[data-scene-spotify]');await spotify.waitFor();
+   const links=await spotify.locator('a').evaluateAll(nodes=>nodes.map(a=>({href:a.href,text:a.textContent,rel:a.rel,target:a.target,source:a.dataset.sceneSpotifySource})));
+   assert(links.length>0,'No Spotify shortcut for scene '+i);
+   assert(links.every(l=>new URL(l.href).hostname==='open.spotify.com'&&new URL(l.href).protocol==='https:'&&l.target==='_blank'&&l.rel.includes('noopener')&&l.rel.includes('noreferrer')));
+   assert.equal(new Set(links.map(l=>l.href)).size,links.length);
+   assert(links.every(l=>!/Dewdrop Hollow|Silent Symphony|Cloverwood|Old Root Tunnel|Maestro Moldric|Queen Aurelia|Mycora|QA archived|QA unrelated|QA unsafe|QA duplicate/.test(l.text)));
+   if(i===6){
+    assert.deepEqual(links.map(l=>l.href),['https://open.spotify.com/playlist/QAETHERIA']);assert.equal(links[0].source,'saved');
+    await page.setViewportSize({width:390,height:844});
+    assert(await spotify.evaluate(e=>e.scrollWidth<=e.clientWidth+1&&[...e.querySelectorAll('a')].every(a=>a.scrollWidth<=a.clientWidth+1)),'Spotify links overflow in a narrow Sound panel');
+    await page.setViewportSize({width:1920,height:1080});
+   }else assert(!links.some(l=>l.href.includes('QAETHERIA')));
+   if(i===0)assert(links.some(l=>l.source==='suggestion'&&l.href.includes('/search/')&&l.text.includes('Quiet winter archive')));
+   if(i===7)assert(links.some(l=>l.source==='saved'&&l.text.includes('Hearthhollow Starfall Eve')));
+   if(i===10)assert(links.some(l=>l.source==='suggestion'&&l.text.includes('Snowy root-trail exploration')));
+   if(i===11)assert(links.some(l=>l.source==='saved'&&l.text.includes('Frozen Berry Mischief'))&&links.some(l=>l.text.includes('Optional mite battle')));
+   if(i===14)assert(links.some(l=>l.source==='saved'&&l.text.includes('Hollowroot Guardian'))&&links.some(l=>l.text.includes('Optional guardian battle')));
+
    assert.equal(await page.locator('[data-guided-readiness]').count(),1,'Missing map readiness '+i);
    await page.getByRole('button',{name:'Review placements',exact:true}).click();
    const dialog=page.locator('#runner-staging-dialog');await dialog.waitFor();
@@ -115,6 +143,10 @@ async function ready(){for(let i=0;i<60;i++){try{await new Promise((ok,no)=>http
    if(i<17){await next.click();await confirm()}
   }
   assert(await next.isDisabled());
+  assert(await page.evaluate(()=>musicArchivedCues().some(c=>c.id==='qa-archived-footprint')));
+  assert.deepEqual(spotifyRequests,[],'Spotify opened or fetched without the DM clicking a link');
+  console.log('PASS all 18 scenes have context-specific Spotify launch/search links; active saved cues, archived/unsafe/unrelated exclusion, dedupe, 390px layout and no automatic external requests');
+
   // A saved private gathering script remains byte-for-byte unchanged, while the separate cue is visible.
   await page.evaluate(()=>{db.christmasPrologueDraft.scenes.gathering={readAloud:'QA saved six-person text'};render()});
   await selected.selectOption('7');await confirm();
