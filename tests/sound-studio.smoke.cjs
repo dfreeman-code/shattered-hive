@@ -47,6 +47,8 @@ function silentWav(){
    await panel.getByText('Add audio files',{exact:true}).click();
    await page.waitForFunction(()=>document.querySelector('#sh-sound-storage').textContent.includes('library loaded'));
    async function add(name,channel,buffer=silentWav()){
+     // Reloading defaults the optional importer to closed; open it through the user-visible summary.
+     if(!(await form.isVisible()))await panel.getByText('Add audio files',{exact:true}).click();
      await form.locator('[name=audioFiles]').setInputFiles({name,mimeType:'audio/wav',buffer});
      await form.locator('[name=category]').selectOption(channel);
      await form.locator('[name=permission]').fill('Synthetic silent QA fixture');
