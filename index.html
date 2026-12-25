@@ -2532,7 +2532,7 @@ function adventureScenePrepPanel(index){
   '<div><b>Encounter notes</b><p>'+esc(encounterStatus)+'</p>'+
   (missing.length?'<p class="ar-warning">Missing: '+esc(missing.join(', '))+'</p>':'')+'</div>'+
   '<div><b>Music / ambience</b><p>'+esc(cueStatus)+'</p></div>'+
-  '<div><b>Story staging</b><p>'+esc(staging.intro||'Review the current narration and NPC cues.')+'</p></div></div>'+
+  '<div><b>Story staging</b><p>'+esc(christmasSceneStagingIntro(staging)||'Review the current narration and NPC cues.')+'</p></div></div>'+
   (window.SHStaging?.runnerControl('Review map staging')||'')+
   '<p class="muted">Review prepared encounters before deciding whether to start combat. Music is a manual cue; no audio service is launched here.</p>'+
   '<div class="actions"><button type="button" class="btn secondary" onclick="adventurePrepareReference(\'map\')" '+(!map?'disabled':'')+'>Open DM map</button>'+
@@ -2620,6 +2620,10 @@ function assistedCombatConfirm(){
  goto('combat');
 }
 
+function christmasSceneStagingIntro(stage){
+ const text=stage?.intro||'';
+ return window.SHSeventhHero?.seven()?text.replace('The Six Heroes Gather','The Seven Heroes Gather').replace('Let the six heroes decide','Let the seven heroes decide'):text;
+}
 function christmasSceneStagingPanel(index){
  const stage=CHRISTMAS_SCENE_STAGING[index];
  if(!stage)return '';
@@ -2639,7 +2643,7 @@ function christmasSceneStagingPanel(index){
   '<div><b>Scene map</b><p>'+esc(mapText)+'</p></div>'+
   '<div><b>Encounter reference</b><p>'+esc(encounters.length?encounters.map(e=>e.name).join('; '):linked.length?'Encounter records not found; review library':'Narrative only; no required combat')+'</p></div>'+
   '<div><b>Music / atmosphere</b><p>'+esc(stage.ambience?(cue?cue.name+' — '+(cue.ambience||cue.mood||''):'Cue not found in Music Library'):'Optional scene narration ambience; no fixed cue')+'</p></div></div>'+
-  '<p><b>Opening cue:</b> '+esc(stage.intro)+'</p>'+
+  '<p><b>Opening cue:</b> '+esc(christmasSceneStagingIntro(stage))+'</p>'+
   '<p><b>Exit cue:</b> '+esc(stage.exit)+'</p>'+
   '</section>';
 }
@@ -4025,7 +4029,7 @@ function combatInitiativeStrip(c){
 }
 
 function combatPage(){let c=combatState(), pcs=db.pcs.filter(p=>!c.participants.some(x=>x.pcId===p.id));return `<div class="headrow"><div><h2>⚔ DM Combat Tracker</h2><p class="muted">Initiative, HP, conditions, rounds and encounter history · All changes saved with your campaign.</p></div><button class="btn secondary" onclick="goto('encounters')">Encounter Library</button><button class="btn secondary" onclick="goto('music');musicShow('Encounter')">♫ Encounter Music</button></div>
-<div class="card section"><div class="headrow"><label style="flex:1">Encounter name<input value="${esc(c.name)}" onchange="combatState().name=this.value;save()" aria-label="Encounter name"></label><div><b>Round ${c.round}</b> · ${c.active?'In progress':'Ready'}</div></div><div class="actions" style="flex-wrap:wrap"><button class="btn" onclick="combatSort()">Roll manually, then start / sort</button><button class="btn secondary" onclick="combatPrevious()">← Previous</button><button class="btn" onclick="combatNext()">Next turn →</button><button class="btn secondary" onclick="combatFinish()">Finish & archive</button></div><p class="meta">Homebrew presets are optional and for test/prep only. Before live combat, add the six existing PCs using the character selector. Enter each combatant’s initiative roll below, then select Start / Sort. Ties are sorted alphabetically; adjust rolls or turn order manually if needed. HP and conditions do not automatically sync back to player character sheets.</p></div>
+<div class="card section"><div class="headrow"><label style="flex:1">Encounter name<input value="${esc(c.name)}" onchange="combatState().name=this.value;save()" aria-label="Encounter name"></label><div><b>Round ${c.round}</b> · ${c.active?'In progress':'Ready'}</div></div><div class="actions" style="flex-wrap:wrap"><button class="btn" onclick="combatSort()">Roll manually, then start / sort</button><button class="btn secondary" onclick="combatPrevious()">← Previous</button><button class="btn" onclick="combatNext()">Next turn →</button><button class="btn secondary" onclick="combatFinish()">Finish & archive</button></div><p class="meta">Homebrew presets are optional and for test/prep only. Before live combat, review and add the active PCs using the character selector if they are not already staged. Enter each combatant’s initiative roll below, then select Start / Sort. Ties are sorted alphabetically; adjust rolls or turn order manually if needed. HP and conditions do not automatically sync back to player character sheets.</p></div>
 ${window.SHEncounterLaunch?.combatReference(c)||''}
 <div class="card section combat-initiative-panel" aria-label="Initiative turn order"><div class="headrow"><div><h3>Initiative order</h3><p class="muted">Current turn and order update with the existing combat buttons. Changes to initiative rolls require Start / Sort again; this restarts the encounter.</p></div><label class="combat-initiative-share"><input id="combat-share-tv" type="checkbox" ${combatInitiativeTvVisible?'checked':''} onchange="combatInitiativeSetTvVisible(this.checked)"> Show initiative on TV when the map is shared</label></div><p class="muted">TV sharing starts OFF each reload. The TV sees only turn order, hero names and generic Opponent labels—not DM notes, initiative totals, hit points or hidden enemy names. TV sharing also needs an active encounter and an already-shared map.</p>${combatInitiativeStrip(c)}</div>
 ${turnAssistPanel(c)}
@@ -5291,7 +5295,7 @@ function tabletopPartyHudRows(){
   (slots?'<div class="tabletop-hero-slots" aria-label="Remaining spell slots">'+slots+'</div>':'')+'</div></article>';
  }
  const row=(list,pos)=>'<section class="tabletop-party-strip tabletop-party-'+pos+'" '+(list.length===4?'style="grid-template-columns:repeat(4,minmax(0,1fr))" ':'')+'aria-label="Party status '+pos+' row">'+
-  (list.length?list.map(card).join(''):'<div class="tabletop-party-empty">No matching characters in the six-hero roster.</div>')+'</section>';
+  (list.length?list.map(card).join(''):'<div class="tabletop-party-empty">No matching active party characters.</div>')+'</section>';
  const split=heroes.length===7?4:3;
  return [row(heroes.slice(0,split),'top'),heroes.length>split?row(heroes.slice(split,7),'bottom'):''];
 }
