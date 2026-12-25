@@ -752,8 +752,11 @@
  // Never emit a pin for a locked/deleted entry, stale geometry or other scene.
  function readiness(m){
   if(!dm()||currentMap()!==m)return null;
+  try{return sceneReadiness(m,runnerContext())}catch(_){return {pins:[],placed:0,unplaced:0,review:1}}
+ }
+ function sceneReadiness(m,ctx){
   try{
-   const ctx=runnerContext();if(!ctx)return null;
+   if(!ctx)return null;
    const all=runnerModel(m,ctx,new Set(),{}).layers.filter(l=>!l.optional);
    const chosen=new Set(all.filter(l=>l.saved&&!l.locked&&!l.error&&l.entries.length&&!l.condition).map(l=>l.key));
    const combined=runnerModel(m,ctx,chosen,{}),pins=[],counts={placed:0,unplaced:0,review:0};
@@ -772,6 +775,23 @@
    }
    return {ctx,pins, ...counts};
   }catch(_){return {pins:[],placed:0,unplaced:0,review:1};}
+ }
+ // Guided view projects the existing readiness model; never assigns or places a map.
+ function guidedReview(){
+  if(page!=='runner')return null;
+  try{
+  const ctx=runnerContext();if(!ctx)return null;
+  let m=runnerMap(ctx.assigned);
+  if(!ctx.assigned&&ctx.optional){
+   const possible=runnerOptions(ctx).map(runnerMap).filter(Boolean);
+   const prepared=possible.filter(m=>layouts(m).some(l=>[ctx.scope,'npc:'+ctx.scope,'encounter:'+ctx.scope].includes(l?.scope)));
+   if(prepared.length===1)m=prepared[0];
+   else if(prepared.length===0)m=possible.find(m=>m.id===ctx.suggested);
+  }
+  if(!m)return {message:ctx.assigned?'Assigned map unavailable':ctx.optional?'Optional map — choose in placement review':'No map assigned'};
+  const r=sceneReadiness(m,ctx);
+  return {mapId:m.id,name:m.name,optional:!ctx.assigned,placed:r.placed,unplaced:r.unplaced,review:r.review};
+  }catch(_){return {message:'Saved staging requires review; no data changed'}}
  }
  function mapReadinessControl(m){
   const r=readiness(m);if(!r)return '';
@@ -805,7 +825,7 @@
  function runnerMessage(msg){if(!runner)return;runner.message=msg;const node=runner.dialog.querySelector('#runner-staging-message');if(node)node.textContent=msg}
  function runnerClose(){
   if(!runner)return;
-  const d=runner.dialog,refresh=runner.ctx.fromMap&&runner.changed;runner=null;d.close();d.remove();if(refresh&&dm())render();
+  const d=runner.dialog,refresh=runner.changed&&(runner.ctx.fromMap&&dm()||page==='runner'&&root.SHGuided?.isActive());runner=null;d.close();d.remove();if(refresh)render();
  }
  function runnerChoose(id){
   if(!runner)return;
@@ -940,6 +960,6 @@
   if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close()}
   else if(e.key.startsWith('Arrow')&& !['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName))e.stopImmediatePropagation();
  },true);
- root.SHStaging={sceneMarkerVisible,mapReadinessControl,preparedPin,preparedPins,launchEnemyPlan,combatPlacementIssue,combatLinkIssue,runnerControl,runnerOpen,runnerClose,runnerChoose,runnerToggle,runnerEnemies,runnerSave,runnerApply,runnerEdit,open,close,setScope,switchLayer,switchEncounter,loadSuggested,loadNpcSuggested,loadEncounterSuggested,add,change,remove,rebase,saveLayout,apply,
+ root.SHStaging={guidedReview,sceneMarkerVisible,mapReadinessControl,preparedPin,preparedPins,launchEnemyPlan,combatPlacementIssue,combatLinkIssue,runnerControl,runnerOpen,runnerClose,runnerChoose,runnerToggle,runnerEnemies,runnerSave,runnerApply,runnerEdit,open,close,setScope,switchLayer,switchEncounter,loadSuggested,loadNpcSuggested,loadEncounterSuggested,add,change,remove,rebase,saveLayout,apply,
   control:()=>'<button class="btn secondary small" type="button" onclick="SHStaging.open()">Scene staging</button>'};
 })(window);
