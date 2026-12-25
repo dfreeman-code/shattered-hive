@@ -24,7 +24,7 @@
  const HEROES=[
   ['vismund cygnus','Spiderkin','Wizard'],['david','Mantisborn','Rogue'],
   ['snoop bugg','Spiderkin','Warlock'],['dr.newton sparknic','Firefly Folk','Ranger'],
-  ['mister potts','Beetlekin','Paladin'],['jawshua red hawk','Antfolk','Fighter']
+  ['mister potts','Beetlekin','Paladin'],['jawshua red hawk','Antfolk','Fighter'],['etheria','Mothkin','Cleric']
  ];
  const ART={
   home:['home-hive-orthographic-v1','home-hive-approved-top-down','home-hive'],
@@ -45,7 +45,8 @@
   ['tree',[[32,18]],'Optional ornament stand-in: clear trail below the giant bell. The patron scene remains narration.'],
   ['home',[[34,23]],'Optional workshop stand-in: path by Crafter’s Circle, not inside a building.'],
   ['home',[[10,34]],'Optional dry-grass encounter stand-in: path beside the Provision Storehouse.'],
-  ['roots',[[8,55]],'Optional frozen-root crossing stand-in: dry southern approach before the stairs.']
+  ['roots',[[8,55]],'Optional frozen-root crossing stand-in: dry southern approach before the stairs.'],
+  ['home',[[18,39]],'Optional Etheria stand-in: review the clear plaza approach. Her lantern scene can remain narrative-only.']
  ];
  const PARTY=[
   ['home',plaza,'Optional Hearthhollow welcome: plaza’s south approach. No battlemap is required.'],
@@ -66,12 +67,39 @@
   const h=HEROES[index];if(!h)return null;const matches=pcs.filter(pc=>heroKey(pc.name)===h[0]);
   return matches.length===1&&canonicalIdentity(matches[0],index)&&typeof matches[0].id==='string'&&matches[0].id&&pcs.filter(pc=>pc.id===matches[0].id).length===1?matches[0]:null;
  }
+ // Separate manually selected supplement — never change the saved six-hero layout.
+ const EXTRA_STARTS=[[19,39],[18,40],[33,27],[25,13],[19,37],[12,58],[19,56],[19,36],[18,40],[19,36]];
+ function etheriaRecipe(m,scope,pcs,solo=false){
+  const pc=canonicalRecord(pcs,6),active=root.SHSeventhHero?.active(pcs);if(!active)return null;
+  const note='Etheria only — review the artwork and choose a clear tile. Existing starting positions and tokens stay unchanged.';
+  const base=solo?scope:scope.slice('etheria:'.length);
+  const i=ADVENTURE_ONE_SCENES.findIndex((_,j)=>adventureSceneId(j)===base);
+  if(!solo&&base!=='intro:gathering'&&i<0)return null;
+  if(!pc||pc!==active)return {note,error:'Finish and review Etheria’s Cleric build first.'};
+  if(!solo&&i>=0&&adventureRunnerMapId(i)!==m.id&&!(i===0&&!adventureRunnerHasMapOverride(0)&&!adventureRunnerMapId(0)&&m.id===ART.home[0]))return null;
+  const recipe=solo?SOLOS[6]:base==='intro:gathering'?['home',plaza]:PARTY[i];
+  const [art,cells]=recipe,[id,asset,file]=ART[art];if(m.id!==id)return {note,error:'Alternate map: choose Etheria’s position manually in the layer editor.'};
+  const w=m.wideSidesV1,shift=w?.originalCols===40&&w?.sideCols===10&&m.cols===60?10:!w&&m.cols===40?0:null;
+  if(shift===null||m.rows!==60||m.asset!==asset||m.imageData||m.territoryV1||m.verticalJourneyV1||mapWorldArt(m))return {note,error:'Map is customized: set Etheria’s position in the layer editor.'};
+  if(!solo){
+   const old=layouts(m).filter(l=>l?.scope===base);
+   if(old.length){
+    // Only the previously reviewed six original coordinates can supply this
+    // supplement; customized formations require individual review.
+    const valid=old.length===1&&entriesValid(old[0].entries)&&old[0].geometry===signature(m)&&old[0].entries.filter(e=>e.kind==='pc').length===6&&cells.every(([x,y],j)=>old[0].entries.some(e=>e.kind==='pc'&&e.canonicalHero===j&&e.ref===canonicalRecord(pcs,j)?.id&&e.x===x+shift&&e.y===y));
+    if(!valid)return {note,error:'Saved player formation differs; use the layer editor for Etheria without modifying it.'};
+   }
+  }
+  const [x,y]=solo?cells[0]:base==='intro:gathering'?EXTRA_STARTS[0]:EXTRA_STARTS[i];
+  return {note,conditional:'Confirm Etheria’s selected position is clear on the artwork and her player is present.',image:'assets/maps/'+file+'-approved-top-down.webp',entries:[{kind:'pc',ref:pc.id,x:x+shift,y,canonicalHero:6}]};
+ }
  function canonicalRecipe(m,scope,pcs){
-  let recipe,indices=HEROES.map((_,i)=>i),isSolo=false;
+  if(scope.startsWith('etheria:'))return etheriaRecipe(m,scope,pcs);
+  let recipe,indices=[0,1,2,3,4,5],isSolo=false;
   if(scope==='intro:gathering')recipe=['home',plaza,'Optional gathering: south approach to the Heartroot Plaza; leave the individual introductions behind.'];
   else if(scope.startsWith('intro:hero:')){
    const id=scope.slice('intro:hero:'.length),pc=pcs.find(p=>p.id===id),i=HEROES.findIndex((_,i)=>canonicalIdentity(pc,i));
-   if(i<0)return null;indices=[i];recipe=SOLOS[i];isSolo=true;
+   if(i<0)return null;if(i===6)return etheriaRecipe(m,scope,pcs,true);indices=[i];recipe=SOLOS[i];isSolo=true;
   }else{
    const i=ADVENTURE_ONE_SCENES.findIndex((_,i)=>adventureSceneId(i)===scope);
    if(i<0)return null;
@@ -219,7 +247,8 @@
   if(norm(actual.status)!=='planned'||actual.name!==source.name||actual.location!==source.location)return false;
   if(def.group==='mites'){
    const count=pcs.filter(p=>!['retired','deceased','away'].includes(norm(p.status))).length;
-   return key==='mite-1'?(count===3||count===6):count===6;
+   const full=count===6||(count===7&&root.SHSeventhHero?.seven(pcs));
+   return key==='mite-1'?(count===3||full):full;
   }
   return true;
  }
@@ -360,7 +389,8 @@
    ...christmasIntroDescriptors().map(i=>({id:'intro:'+i.id,name:i.title+' (manual map choice)'})),
    ...ADVENTURE_ONE_SCENES.map((name,i)=>({id:adventureSceneId(i),name:'Scene '+(i+1)+' — '+name,map:adventureRunnerMapId(i),optional:i===0&&!adventureRunnerHasMapOverride(i)&&!adventureRunnerMapId(i)&&m.id===ART.home[0]})).filter(s=>s.map===m.id||s.optional).map(s=>s.optional?{...s,name:s.name+' (optional narrative map)'}:s)];
   // Separate layouts allow NPC placement after an applied player layout is locked.
-  return [...base,...base.map(s=>({id:'npc:'+s.id,name:'NPCs & merchants — '+s.name})),...base.map(s=>({id:'encounter:'+s.id,name:'Encounters & secrets — '+s.name}))];
+  const extra=root.SHSeventhHero?.active(records().pcs)?base.filter(s=>s.id==='intro:gathering'||s.id.startsWith('a1-scene-')).map(s=>({id:'etheria:'+s.id,name:'Etheria only — '+s.name})):[];
+  return [...base,...base.map(s=>({id:'npc:'+s.id,name:'NPCs & merchants — '+s.name})),...base.map(s=>({id:'encounter:'+s.id,name:'Encounters & secrets — '+s.name})),...extra];
  }
  function layouts(m){
   if(!Object.hasOwn(m,KEY))return [];
@@ -658,6 +688,7 @@
  let runner=null;
  const layerDefs=[
   {key:'players',title:'Players & manual entries',prefix:''},
+  {key:'etheria',title:'Etheria — additional player position',prefix:'etheria:'},
   {key:'npcs',title:'Scene NPCs',prefix:'npc:'},
   {key:'encounters',title:'Encounters, clues & hazards',prefix:'encounter:'},
   {key:'merchants',title:'Optional map-default merchants',prefix:'npc:',mapDefault:true},
@@ -697,10 +728,10 @@
  }
  function runnerLayer(m,ctx,def,includeEnemies){
   const scope=def.prefix+(def.mapDefault?'map':ctx.scope),r=records();
-  const recipe=def.key==='players'||def.key==='mapManual'?canonicalRecipe(m,scope,r.pcs):
+  const recipe=['players','mapManual','etheria'].includes(def.key)?canonicalRecipe(m,scope,r.pcs):
    def.key==='encounters'||def.key==='mapEncounter'?encounterRecipe(m,scope,r.pcs):npcRecipe(m,scope,r.npcs);
   const matches=layouts(m).filter(l=>l?.scope===scope),old=matches[0];
-  if(def.mapDefault&&!recipe&&!old)return null;
+  if((def.mapDefault||def.key==='etheria')&&!recipe&&!old)return null;
   const layer={key:def.key,title:def.title,scope,saved:!!old,locked:old?.applied===true,entries:[],note:recipe?.note||'',missing:old?[]:recipe?.missing||[],condition:'',error:'',rows:[],image:'',enemyCount:0,enemyUnavailable:false,optional:!!def.mapDefault};
   if(def.key==='mapEncounter'&&old&&ctx.scope.startsWith('a1-scene-')){
    const i=ADVENTURE_ONE_SCENES.findIndex((_,i)=>adventureSceneId(i)===ctx.scope);
@@ -723,6 +754,7 @@
    // Stable preview IDs are transient; replace with normal IDs when saved.
    if(!layer.error)layer.entries=[...(recipe.entries||[]),...(includeEnemies?recipe.monsters||[]:[])].map((e,i)=>({id:'runner-preview:'+scope+':'+i,...e}));
   }
+  if(def.key==='etheria')layer.condition='Confirm Etheria’s selected position is clear on the artwork and her player is present.';
   if(layer.entries.length&&!layer.error)layer.rows=plan(m,layer.entries,r.pcs,r.npcs);
   return layer;
  }

@@ -221,12 +221,14 @@ function safeAsset(path){
 function renderPartyHud(party){
  const top=document.getElementById('party-top'),bottom=document.getElementById('party-bottom');
  top.replaceChildren();bottom.replaceChildren();
+ const split=Array.isArray(party)&&party.length===7?4:3;
+ top.style.gridTemplateColumns=split===4?'repeat(4,minmax(0,1fr))':'';
  if(!Array.isArray(party)||party.length===0){
   const message=document.createElement('div');message.className='party-card party-empty';
   message.textContent='Party HUD: No matching heroes found. Check the DM character names and refresh both tabs.';
   top.append(message);return;
  }
- for(const [i,p] of party.slice(0,6).entries()){
+ for(const [i,p] of party.slice(0,7).entries()){
   if(!p||typeof p.name!=='string')continue;
   const card=document.createElement('article');card.className='party-card';
   const info=document.createElement('div');info.className='party-card-info';
@@ -261,7 +263,7 @@ function renderPartyHud(party){
    }
    if(slots.childElementCount)card.append(slots);
   }
-  (i<3?top:bottom).append(card);
+  (i<split?top:bottom).append(card);
  }
 }
 
