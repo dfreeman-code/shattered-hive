@@ -7,9 +7,24 @@ async function ready(){for(let i=0;i<60;i++){try{await new Promise((ok,no)=>http
  const server=spawn('python3',['-m','http.server',String(PORT),'--bind','127.0.0.1'],{stdio:'ignore'});let browser;
  try{
   await ready();browser=await chromium.launch({headless:true,args:['--no-sandbox']});
-  const context=await browser.newContext({viewport:{width:1920,height:1080}});await context.route('**/*',r=>r.request().url().startsWith(BASE)?r.continue():r.abort());
+  const context=await browser.newContext({viewport:{width:1920,height:1080}});
+  const mapScriptRequests=[];
+  await context.route('**/*',r=>{
+   const url=new URL(r.request().url());
+   if(!r.request().url().startsWith(BASE))return r.abort();
+   if(['/assets/scene-staging.js','/assets/guided-dm.js'].includes(url.pathname)){
+    mapScriptRequests.push(url.pathname+url.search);
+    // Simulate an earlier unversioned cache entry. The new URL must bypass it.
+    if(!url.searchParams.get('v'))return r.fulfill({status:200,contentType:'application/javascript',body:'/* stale unversioned cached asset */'});
+   }
+   return r.continue();
+  });
   const page=await context.newPage(),errors=[];let accept=true;page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.type()==='alert'||accept?d.accept():d.dismiss());
   await page.goto(BASE,{waitUntil:'domcontentloaded'});
+  assert.deepEqual(mapScriptRequests.sort(),['/assets/guided-dm.js?v=26bfb6f','/assets/scene-staging.js?v=26bfb6f']);
+  assert.equal(await page.evaluate(()=>typeof SHStaging.batchControl==='function'&&typeof SHGuided.page==='function'),true);
+  console.log('PASS versioned map and guided DM scripts bypass simulated old unversioned cache');
+
   await page.evaluate(()=>{
    db.pcs=[['Vismund Cygnus','Spiderkin','Wizard'],['David','Mantisborn','Rogue'],['Snoop Bugg','Spiderkin','Warlock'],['Dr. Newton Sparknic','Firefly Folk','Ranger'],['Mister Potts','Beetlekin','Paladin'],['Jawshua Red Hawk','Antfolk','Fighter']].map(([name,species,cls],i)=>({id:'qa-'+i,name,species,class:cls,status:'Active',level:1,hp:10,maxHp:10,ac:12,notes:'QA original '+i}));
    db.sheets=Object.fromEntries(db.pcs.map(p=>[p.id,{...defaultSheet(p),notes:'QA private sheet '+p.id}]));
