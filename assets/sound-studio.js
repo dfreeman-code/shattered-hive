@@ -435,6 +435,82 @@
     add(combat,quickCombat.filter(x=>!choices.includes(x)));
     refreshCounts();
   }
+  // Scene shortcuts are read-only external launch/search links. These mood
+  // suggestions follow the current bundled Christmas Caper cue descriptions;
+  // they do not create music records, open Spotify, or start audio.
+  let sceneSpotifySource=()=>[];
+  const sceneSpotifySearches={
+    'intro:vismund cygnus':[['Quiet winter archive','mysterious cozy fantasy library instrumental chimes']],
+    'intro:david':[['Playful market and stealth','playful fantasy market light strings instrumental']],
+    'intro:snoop bugg':[['Shadowy magic and glass chimes','mysterious fantasy glass chimes low strings instrumental']],
+    'intro:dr.newton sparknic':[['Whimsical clockwork workshop','whimsical clockwork fantasy workshop instrumental']],
+    'intro:mister potts':[['Gentle heroic winter journey','gentle heroic winter fantasy instrumental chimes']],
+    'intro:jawshua red hawk':[['Playful adventurous crossing','playful orchestral fantasy low brass light percussion instrumental']],
+    'intro:etheria':[['Warm lanternlight and healing','gentle warm winter fantasy healing instrumental']],
+    gathering:[['Warm winter village','cozy winter fantasy village fiddle bells instrumental'],['Quiet magical mystery','gentle mysterious fantasy chimes instrumental']],
+    'caper:0':[['Warm Hearthhollow festival','gentle winter fantasy instrumental']],
+    'caper:1':[['Curious winter investigation','whimsical winter fantasy mystery instrumental']],
+    'caper:2':[['Snowy root-trail exploration','winter fantasy exploration gentle suspense instrumental'],['Optional skirmish music','playful fantasy skirmish light orchestral combat instrumental']],
+    'caper:3':[['Frozen berry mischief','playful fantasy exploration instrumental'],['Optional mite battle music','mischievous fantasy pizzicato light battle instrumental']],
+    'caper:4':[['Reflective door mystery','enchanted fantasy mysterious glass chimes instrumental']],
+    'caper:5':[['Quiet sympathetic mystery','gentle emotional fantasy conversation instrumental'],['Optional wisp encounter music','whimsical fantasy magical encounter suspense instrumental']],
+    'caper:6':[['Hollowroot mystery','mysterious fantasy forest ambient instrumental'],['Optional guardian battle music','dramatic forest guardian fantasy orchestral battle instrumental']],
+    'caper:7':[['Starlight and memory','ethereal mysterious fantasy starlight ambient instrumental']],
+    'caper:8':[['Warm hopeful festival','joyful gentle winter fantasy village instrumental']],
+    'caper:9':[['Quiet winter farewell','peaceful wistful winter fantasy bells instrumental']]
+  };
+  const sceneSpotifyTargets={
+    gathering:[['session','Session 1 — The Great Christmas Caper'],['location','Hearthhollow'],['general','The Six Heroes Gather'],['general','The Seven Heroes Gather']],
+    'caper:0':[['session','Session 1 — The Great Christmas Caper'],['location','Hearthhollow']],
+    'caper:1':[['session','Session 1 — The Great Christmas Caper']],
+    'caper:2':[['npc','Luma'],['location','Enchanted Christmas Tree']],
+    'caper:3':[['encounter','Christmas Caper — Frozen Berry Crossing'],['encounter','Christmas Caper — Hungry Snow-Tuft Mites'],['location','Frozen Berry Clearing']],
+    'caper:4':[['encounter','Christmas Caper — Three Glass Doors'],['location','Three Glass Doors']],
+    'caper:5':[['location','Great Gift Pile Maze']],
+    'caper:6':[['encounter','Christmas Caper — Hollowroot Guardian'],['location','Starlight Root Shrine']],
+    'caper:7':[['encounter','Christmas Caper — Hollowroot Guardian'],['location','Starlight Root Shrine']],
+    'caper:8':[['session','Session 1 — The Great Christmas Caper'],['location','Hearthhollow']],
+    'caper:9':[['session','Session 1 — The Great Christmas Caper']]
+  };
+  const spotifyTargetKey=value=>String(value??'').trim().toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').replace(/^the\s+/,'');
+  function sceneSpotifyMatch(cue,root){
+    const key=root.dataset.shSceneSound,target=spotifyTargetKey(cue.target),category=spotifyTargetKey(cue.category);
+    if(!target)return false;
+    const direct=[root.dataset.sceneTitle,key];
+    if(key.startsWith('intro:'))direct.push(key.slice(6));
+    if(key==='gathering')direct.push('The Six Heroes Gather','The Seven Heroes Gather');
+    if(key.startsWith('caper:'))direct.push('a1-scene-'+String(Number(key.slice(6))+1).padStart(2,'0'));
+    if(direct.some(t=>spotifyTargetKey(t)===target))return true;
+    return (sceneSpotifyTargets[key]||[]).some(([cat,name])=>cat===category&&spotifyTargetKey(name)===target);
+  }
+  function renderSceneSpotify(root){
+    const section=el('section',null,{'data-scene-spotify':'','aria-label':'Spotify music for this scene'});
+    const links=el('div',null,{class:'sh-scene-spotify-links'});
+    const seen=new Set();
+    const append=(cue,label,source)=>{
+      const url=safeSpotifyLink(cue);if(!url||seen.has(url))return;
+      seen.add(url);
+      const search=new URL(url).pathname.startsWith('/search/');
+      links.append(el('a',label+(search?' · search':'')+' ↗',{href:url,target:'_blank',rel:'noopener noreferrer',class:'btn small secondary','data-scene-spotify-source':source}));
+    };
+    // The existing source is musicActiveCues: archived records are never
+    // used. A saved cue must explicitly target this scene or a reviewed
+    // story-specific location/encounter/session. Never match by substring.
+    let cues=[];
+    try{cues=sceneSpotifySource()}catch{}
+    for(const cue of Array.isArray(cues)?cues:[]){
+      if(!cue||typeof cue!=='object'||!sceneSpotifyMatch(cue,root))continue;
+      append(cue,String(cue.name||cue.track||'Saved Spotify cue'),'saved');
+    }
+    const suggestions=sceneSpotifySearches[root.dataset.shSceneSound]||[['Gentle winter fantasy','gentle winter fantasy instrumental']];
+    // A search is a suggestion, not a claimed playlist or verified recording.
+    if(!links.childElementCount){
+      const [label,query]=suggestions[0];append({track:query},label,'suggestion');
+    }
+    for(const [label,query] of suggestions.slice(1))append({track:query},label,'suggestion');
+    section.append(el('h4','Spotify music'),el('p','Opens in Spotify. Search suggestions let you choose a playlist; playback and volume stay in Spotify.',{class:'muted'}),links);
+    root.append(section);
+  }
   function renderSceneControls(){
     if(!panel)return;
     for(const root of document.querySelectorAll('[data-sh-scene-sound]')){
@@ -454,7 +530,9 @@
       const rows=el('div','Loading sounds…',{'data-scene-recommendations':'',class:'sh-scene-grid'});
       const details=el('details');
       details.append(el('summary','Combat & spell effects (optional)'),el('div',null,{'data-scene-combat':'',class:'sh-scene-grid'}));
-      root.append(head,el('p','Manual cues only. Sounds already playing continue across scenes until stopped; use the mixer in Sound Studio.',{class:'muted'}),actions,statusLine,rows,details);
+      root.append(head,el('p','Manual cues only. Sounds already playing continue across scenes until stopped; use the mixer in Sound Studio.',{class:'muted'}),actions,statusLine,rows);
+      renderSceneSpotify(root);
+      root.append(details);
       if(builtIns.size)populateSceneSounds(root);
       else loadLibrary().then(()=>populateSceneSounds(root));
     }
@@ -488,6 +566,7 @@
   }
   function mount({getCues}) {
     if (panel) return;
+    if(typeof getCues==='function')sceneSpotifySource=getCues;
     const header = document.querySelector('body > header .actions');
     if (!header) return;
     const stylesheet = el('style');
@@ -523,6 +602,9 @@
       .sh-scene-cue{padding:5px;border:1px solid var(--line);border-radius:6px;min-width:0}
       .sh-scene-cue button:first-child{flex:1 1 100px;white-space:normal;text-align:left}
       .sh-scene-cue small{font-size:.72rem}
+      [data-scene-spotify]{border-top:1px solid var(--line);padding-top:8px;margin:8px 0}
+      .sh-scene-spotify-links{display:flex;flex-direction:column;gap:6px;min-width:0}
+      .sh-scene-spotify-links a{white-space:normal;overflow-wrap:anywhere;text-align:left;max-width:100%}
       .sh-scene-sounds details summary{cursor:pointer}
       @media print{#sh-sound-studio,.sh-scene-sounds{display:none!important}}
     `;
