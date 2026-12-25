@@ -386,6 +386,7 @@
     'intro:dr.newton sparknic':['crackling-hearth','secret-mechanism','enchantment-shimmer'],
     'intro:mister potts':['winter-wind','branch-snap','rope-bridge-creak'],
     'intro:jawshua red hawk':['flowing-creek','giant-footsteps','branch-snap'],
+    'intro:etheria':['winter-wind','healing-glow','distant-sleigh-bells'],
     'gathering':['crackling-hearth','starfall-gathering-bell','starlight-reveal','distant-sleigh-bells'],
     'caper:0':['crackling-hearth','distant-sleigh-bells','enchantment-shimmer'],
     'caper:1':['winter-wind','tinsel-rustle','gift-ribbon-tear'],

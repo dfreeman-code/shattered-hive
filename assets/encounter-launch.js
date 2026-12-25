@@ -19,7 +19,7 @@ const activeParty=()=>db.pcs.filter(p=>!['retired','deceased','away'].includes(S
 const enemyName=(key)=>key==='guardian'?'Hollowroot Guardian':'Snow-Tuft Mite '+key.slice(-1);
 function allowed(i){
  const size=activeParty().length;
- return spec(i)?.preset==='mite'?size===6?spec(i).keys:size===3?[spec(i).keys[0]]:[]:spec(i)?.keys||[];
+ return spec(i)?.preset==='mite'?(size===6||size===7&&root.SHSeventhHero?.seven())?spec(i).keys:size===3?[spec(i).keys[0]]:[]:spec(i)?.keys||[];
 }
 function build(m,i,keys){
  if(!context(m,i))throw Error('Return to the assigned scene map in DM move mode.');
@@ -30,7 +30,7 @@ function build(m,i,keys){
  if(party.length!==christmasActivePartySize()||!party.length||party.some(p=>typeof p.id!=='string'||!p.id)||new Set(party.map(p=>p.id)).size!==party.length)
   throw Error('Review active character records before staging.');
  if(!keys.length||new Set(keys).size!==keys.length||keys.some(k=>!allowed(i).includes(k)))
-  throw Error('Select at least one eligible creature. Mite staging uses the reviewed three- or six-hero encounter.');
+  throw Error('Select at least one eligible creature. Mite staging uses the reviewed three-, six- or seven-hero encounter.');
  const cfg=spec(i),matches=db.encounters.filter(r=>r.id===cfg.record),approved=CHRISTMAS_PREP_ENCOUNTERS.find(r=>r.id===cfg.record);
  if(matches.length!==1||!approved)throw Error('The approved encounter record is missing or duplicated.');
  const actual=christmasEncounterReference(matches[0]);
