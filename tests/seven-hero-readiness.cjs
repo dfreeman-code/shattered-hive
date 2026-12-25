@@ -198,5 +198,70 @@ async function ready(){for(let i=0;i<60;i++){try{await new Promise((ok,no)=>http
   await page.reload({waitUntil:'domcontentloaded'});
   assert.equal(await page.evaluate(()=>JSON.stringify({pcs:db.pcs,sheets:db.sheets,maps:db.maps,story:db.adventureScriptDraft,solo:db.christmasPrologueDraft,commerce:db.evergardenCommerce,journal:db.sessionJournal,encounters:db.encounters,sessions:db.sessions,quests:db.quests,decisions:db.decisions})),persisted);
   assert.deepEqual(errors,[]);console.log('PASS reload preserves the entire synthetic approved preparation, map state, wallets and journal; no unexpected JavaScript errors');
+  // Bulk preparation is a pre-session-only, explicit DM review. Reset only the
+  // synthetic maps to their original fixture and retain the seventh hero build.
+  await page.evaluate(o=>{db.maps=JSON.parse(o).maps;save();goto('runner')},original);
+  if(await page.locator('[data-guided-enter]').isVisible())await page.locator('[data-guided-enter]').click();
+  const batchOpen=page.getByRole('button',{name:'Prepare Etheria’s maps',exact:true}),batchDialog=page.getByRole('dialog',{name:'Prepare Etheria’s maps'}),batchConfirm=page.getByRole('button',{name:'Confirm Etheria’s map preparation',exact:true});
+  const openBatch=async()=>{await batchOpen.click();await batchDialog.waitFor()};
+  const imagesReady=async()=>page.waitForFunction(()=>[...document.querySelectorAll('#etheria-batch-dialog [data-batch-map]:checked')].every(el=>{const img=el.closest('[data-etheria-map]').querySelector('.map-custom-image');return img?.complete&&img.naturalWidth===1024&&img.naturalHeight===1536}));
+  const closeBatch=async()=>batchDialog.getByRole('button',{name:'Close',exact:true}).click();
+  const beforeBatch=await page.evaluate(()=>JSON.stringify(db));
+  await openBatch();assert.equal(await batchDialog.locator('[data-batch-map]:checked').count(),6);
+  assert.equal(await page.evaluate(()=>JSON.stringify(db)),beforeBatch);await imagesReady();
+  await batchConfirm.click();assert.match(await page.locator('#etheria-batch-message').innerText(),/confirm the review/);
+  await page.locator('#etheria-batch-reviewed').check();accept=false;await batchConfirm.click();accept=true;assert.equal(await page.evaluate(()=>JSON.stringify(db)),beforeBatch);
+  // The snapshot is checked again, including all map and roster data.
+  await page.evaluate(()=>{db.pcs[0].notes+=' stale'});await batchConfirm.click();assert.match(await page.locator('#etheria-batch-message').innerText(),/changed/);
+  await page.evaluate(o=>{db.pcs=JSON.parse(o).pcs},beforeBatch);await closeBatch();
+  // One save for all maps, roll back every change if persistence fails.
+  await openBatch();await imagesReady();await page.locator('#etheria-batch-reviewed').check();
+  await page.evaluate(()=>{window.qaSet=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k===KEY)throw Error('QA quota');return window.qaSet.call(this,k,v)}});
+  await batchConfirm.click();assert.match(await page.locator('#etheria-batch-message').innerText(),/save failed/);assert.equal(await page.evaluate(()=>JSON.stringify(db)),beforeBatch);
+  await page.evaluate(()=>Storage.prototype.setItem=window.qaSet);await batchConfirm.click();await batchDialog.waitFor({state:'hidden'});
+  const previous=JSON.parse(beforeBatch),after=await page.evaluate(()=>clone(db));
+  assert.deepEqual({...after,maps:null},{...previous,maps:null},'Bulk preparation changed non-map data');
+  assert.deepEqual({...after.maps,scenes:null},{...previous.maps,scenes:null},'Bulk preparation changed active map or settings');
+  let newLayouts=0,newTokens=0;
+  for(const m of after.maps.scenes){
+   const old=previous.maps.scenes.find(x=>x.id===m.id);
+   assert.deepEqual({...m,tokens:null,sceneStagingV1:null},{...old,tokens:null,sceneStagingV1:null});
+   assert.deepEqual(m.tokens.slice(0,old.tokens.length),old.tokens);
+   assert.deepEqual(m.sceneStagingV1.slice(0,old.sceneStagingV1.length),old.sceneStagingV1);
+   const added=m.sceneStagingV1.slice(old.sceneStagingV1.length),pcs=m.tokens.slice(old.tokens.length);
+   assert(added.every(l=>l.entries.length===1&&l.entries[0].kind==='pc'&&l.entries[0].ref===id));assert(pcs.every(t=>t.kind==='pc'&&t.ref===id));assert(pcs.length<=1);
+   newLayouts+=added.length;newTokens+=pcs.length;
+  }
+  assert.equal(newLayouts,12);assert.equal(newTokens,6);
+  assert.equal(after.maps.scenes.find(m=>m.id==='home-hive-orthographic-v1').tokens.at(-1).x,29);
+  // Reopening is safe and idempotent; completed maps have no selectable changes.
+  await openBatch();assert.equal(await batchDialog.locator('[data-batch-map]:checked').count(),0);assert(await batchConfirm.isDisabled());await closeBatch();assert.deepEqual(await page.evaluate(()=>clone(db)),after);
+  console.log('PASS one reviewed batch adds 12 independent Etheria scene layouts and one token on each of six unique maps; cancellation, stale snapshot, save rollback, repeat, and exact preservation');
+  // Fresh fixture with customized geometry, a blocked square, an already-placed
+  // token, and a locked/removed prior token. Never silently guess/recreate.
+  await page.evaluate(({o,id})=>{
+   db.maps=JSON.parse(o).maps;const m=k=>db.maps.scenes.find(s=>s.id===k);
+   m('caper-frozen-berry-orthographic-v1').fogWalls=[13*60+35];
+   m('caper-glass-doors-orthographic-v1').imageData='data:image/png;base64,custom';
+   m('caper-gift-maze-orthographic-v1').tokens.push({id:'existing-etheria',kind:'pc',ref:id,name:'Etheria',x:40,y:50,hp:'',condition:''});
+   const shrine=m('caper-starlight-shrine-orthographic-v1');
+   shrine.sceneStagingV1.push({scope:'etheria:'+adventureSceneId(6),geometry:shrine.sceneStagingV1.find(x=>x.scope===adventureSceneId(6)).geometry,applied:true,entries:[{id:'old-locked',kind:'pc',ref:id,canonicalHero:6,x:29,y:56}]});
+   save();render();
+  },{o:original,id});
+  const edgeBefore=await page.evaluate(()=>clone(db));await openBatch();await imagesReady();
+  assert.match(await batchDialog.innerText(),/fog wall/);assert.match(await batchDialog.innerText(),/customized/);assert.match(await batchDialog.innerText(),/previously placed layout has no matching token/);assert.match(await batchDialog.innerText(),/Existing token stays in place/);
+  // Deselect the tree to exercise selective review. Only home and maze remain.
+  const treeSelect=batchDialog.locator('[data-etheria-map]').filter({hasText:'Scene 2 —'}).locator('[data-batch-map]');assert.equal(await treeSelect.count(),1);await treeSelect.uncheck();
+  await page.locator('#etheria-batch-reviewed').check();await batchConfirm.click();await batchDialog.waitFor({state:'hidden'});
+  const edgeAfter=await page.evaluate(()=>clone(db));
+  assert.deepEqual({...edgeAfter,maps:null},{...edgeBefore,maps:null});
+  for(const m of edgeAfter.maps.scenes){
+   const old=edgeBefore.maps.scenes.find(x=>x.id===m.id);
+   if(!['home-hive-orthographic-v1','caper-gift-maze-orthographic-v1'].includes(m.id))assert.deepEqual(m,old,m.id+' changed despite skip/deselection');
+   if(m.id==='caper-gift-maze-orthographic-v1')assert.deepEqual(m.tokens,old.tokens);
+  }
+  // Active or prepared combat blocks bulk preparation.
+  await page.evaluate(()=>{db.combat.active=true;render()});await batchOpen.click();assert.equal(await batchDialog.count(),0);await page.evaluate(()=>{db.combat.active=false;save();render()});
+  assert.deepEqual(errors,[]);console.log('PASS customized map, fog wall, existing hero position, locked/removed token, deselected map, and active-combat guards; no duplicate or unintended placement');
  }finally{await browser?.close();server.kill()}
 })().catch(e=>{console.error(e);process.exitCode=1});
