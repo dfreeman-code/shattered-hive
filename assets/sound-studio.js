@@ -538,7 +538,7 @@
       <p id="sh-sound-library-state" role="status" class="muted">Open Sound Studio to load library.</p>
       <ul id="sh-sound-library" aria-label="Built-in sounds"></ul></section>
       <section><h3>Custom soundboard</h3><p id="sh-sound-storage" role="status" class="muted">Loading saved custom sounds…</p><label><input type="checkbox" id="sh-sound-custom-favorites"> Custom favorites only</label><p class="muted" id="sh-sound-empty">No sounds loaded yet.</p><ul id="sh-sound-clips"></ul>
-      <details open><summary>Add audio files</summary>
+      <details><summary>Add audio files</summary>
       <p class="muted">Use only audio you own or have permission to play. Saved files stay on this browser and device, not in campaign backups or cloud sync. Keep source copies; clearing browser data removes saved audio. Up to 16 clips, 30 MB per file, 128 MB stored and decoded limits.</p>
       <form id="sh-sound-import">
         <label>Audio files<input type="file" name="audioFiles" accept="audio/*,.wav,.mp3,.ogg,.m4a,.flac,.aac" multiple required></label>
